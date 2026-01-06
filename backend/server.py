@@ -308,6 +308,65 @@ MOCK_FOOD_DATABASE = [
     {"name": "Oreo Cookies", "calories": 160, "protein": 2, "carbs": 25, "fat": 7, "serving_size": "3 cookies", "category": "packaged", "barcode": "044000032326"},
 ]
 
+# ==================== EXERCISE DATABASE ====================
+
+EXERCISE_DATABASE = [
+    # Cardio
+    {"name": "Running (6 mph)", "calories_per_minute": 10, "category": "cardio", "intensity": "high"},
+    {"name": "Running (5 mph)", "calories_per_minute": 8, "category": "cardio", "intensity": "moderate"},
+    {"name": "Jogging", "calories_per_minute": 7, "category": "cardio", "intensity": "moderate"},
+    {"name": "Walking (4 mph)", "calories_per_minute": 5, "category": "cardio", "intensity": "low"},
+    {"name": "Walking (3 mph)", "calories_per_minute": 3.5, "category": "cardio", "intensity": "low"},
+    {"name": "Cycling (moderate)", "calories_per_minute": 8, "category": "cardio", "intensity": "moderate"},
+    {"name": "Cycling (vigorous)", "calories_per_minute": 12, "category": "cardio", "intensity": "high"},
+    {"name": "Swimming (moderate)", "calories_per_minute": 9, "category": "cardio", "intensity": "moderate"},
+    {"name": "Swimming (vigorous)", "calories_per_minute": 13, "category": "cardio", "intensity": "high"},
+    {"name": "Jump Rope", "calories_per_minute": 12, "category": "cardio", "intensity": "high"},
+    {"name": "Rowing Machine", "calories_per_minute": 10, "category": "cardio", "intensity": "high"},
+    {"name": "Elliptical", "calories_per_minute": 8, "category": "cardio", "intensity": "moderate"},
+    {"name": "Stair Climbing", "calories_per_minute": 9, "category": "cardio", "intensity": "high"},
+    {"name": "Dancing", "calories_per_minute": 6, "category": "cardio", "intensity": "moderate"},
+    {"name": "Aerobics", "calories_per_minute": 7, "category": "cardio", "intensity": "moderate"},
+    
+    # Strength Training
+    {"name": "Weight Lifting (moderate)", "calories_per_minute": 4, "category": "strength", "intensity": "moderate"},
+    {"name": "Weight Lifting (vigorous)", "calories_per_minute": 6, "category": "strength", "intensity": "high"},
+    {"name": "Push-ups", "calories_per_minute": 7, "category": "strength", "intensity": "moderate"},
+    {"name": "Pull-ups", "calories_per_minute": 8, "category": "strength", "intensity": "high"},
+    {"name": "Squats", "calories_per_minute": 5, "category": "strength", "intensity": "moderate"},
+    {"name": "Lunges", "calories_per_minute": 5, "category": "strength", "intensity": "moderate"},
+    {"name": "Planks", "calories_per_minute": 4, "category": "strength", "intensity": "moderate"},
+    {"name": "Burpees", "calories_per_minute": 10, "category": "strength", "intensity": "high"},
+    {"name": "Mountain Climbers", "calories_per_minute": 8, "category": "strength", "intensity": "high"},
+    {"name": "Deadlifts", "calories_per_minute": 6, "category": "strength", "intensity": "high"},
+    
+    # Sports
+    {"name": "Basketball", "calories_per_minute": 8, "category": "sports", "intensity": "high"},
+    {"name": "Soccer", "calories_per_minute": 9, "category": "sports", "intensity": "high"},
+    {"name": "Tennis", "calories_per_minute": 7, "category": "sports", "intensity": "moderate"},
+    {"name": "Golf (walking)", "calories_per_minute": 4, "category": "sports", "intensity": "low"},
+    {"name": "Volleyball", "calories_per_minute": 6, "category": "sports", "intensity": "moderate"},
+    {"name": "Baseball", "calories_per_minute": 5, "category": "sports", "intensity": "moderate"},
+    {"name": "Football", "calories_per_minute": 8, "category": "sports", "intensity": "high"},
+    {"name": "Hockey", "calories_per_minute": 10, "category": "sports", "intensity": "high"},
+    {"name": "Martial Arts", "calories_per_minute": 10, "category": "sports", "intensity": "high"},
+    {"name": "Boxing", "calories_per_minute": 12, "category": "sports", "intensity": "high"},
+    
+    # Flexibility
+    {"name": "Yoga", "calories_per_minute": 3, "category": "flexibility", "intensity": "low"},
+    {"name": "Pilates", "calories_per_minute": 4, "category": "flexibility", "intensity": "low"},
+    {"name": "Stretching", "calories_per_minute": 2, "category": "flexibility", "intensity": "low"},
+    {"name": "Tai Chi", "calories_per_minute": 3, "category": "flexibility", "intensity": "low"},
+    
+    # Daily Activities
+    {"name": "Cleaning House", "calories_per_minute": 3.5, "category": "daily", "intensity": "low"},
+    {"name": "Gardening", "calories_per_minute": 4, "category": "daily", "intensity": "moderate"},
+    {"name": "Mowing Lawn", "calories_per_minute": 5, "category": "daily", "intensity": "moderate"},
+    {"name": "Playing with Kids", "calories_per_minute": 4, "category": "daily", "intensity": "moderate"},
+    {"name": "Shopping", "calories_per_minute": 2.5, "category": "daily", "intensity": "low"},
+    {"name": "Cooking", "calories_per_minute": 2, "category": "daily", "intensity": "low"},
+]
+
 # ==================== AI FOOD SEARCH HELPER ====================
 
 async def ai_search_food(query: str) -> dict:
