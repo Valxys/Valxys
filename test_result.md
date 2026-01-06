@@ -150,11 +150,14 @@ backend:
     file: "/app/backend/server.py"
     stuck_count: 0
     priority: "high"
-    needs_retesting: true
+    needs_retesting: false
     status_history:
         - working: true
           agent: "main"
           comment: "Implemented restaurant list and restaurant-specific food lookup endpoints."
+        - working: true
+          agent: "testing"
+          comment: "✅ TESTED: Restaurant APIs working perfectly. Returns 5 restaurants (McDonald's, Subway, Starbucks, Pizza Hut, Chipotle). All restaurant menu items include complete nutrition data (calories, protein, carbs, fat, serving_size)."
           
   - task: "Food logging (CRUD operations)"
     implemented: true
