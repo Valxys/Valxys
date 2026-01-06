@@ -7,11 +7,21 @@ export default function Index() {
   const router = useRouter();
 
   useEffect(() => {
-    checkAuth();
+    checkInitialRoute();
   }, []);
 
-  const checkAuth = async () => {
+  const checkInitialRoute = async () => {
     try {
+      // Check if user has seen onboarding
+      const hasSeenOnboarding = await AsyncStorage.getItem('has_seen_onboarding');
+      
+      if (!hasSeenOnboarding) {
+        // First time user - show onboarding
+        router.replace('/(auth)/onboarding');
+        return;
+      }
+
+      // Check if user is logged in
       const user = await AsyncStorage.getItem('user');
       if (user) {
         router.replace('/(tabs)/home');
@@ -19,8 +29,8 @@ export default function Index() {
         router.replace('/(auth)/login');
       }
     } catch (error) {
-      console.error('Auth check error:', error);
-      router.replace('/(auth)/login');
+      console.error('Initial route check error:', error);
+      router.replace('/(auth)/onboarding');
     }
   };
 

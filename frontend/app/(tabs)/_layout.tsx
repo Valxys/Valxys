@@ -28,11 +28,20 @@ export default function TabsLayout() {
         }}
       />
       <Tabs.Screen
-        name="scanner"
+        name="water"
         options={{
-          title: 'Scan',
+          title: 'Water',
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="scan" size={size} color={color} />
+            <Ionicons name="water" size={size} color={color} />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="ai-chat"
+        options={{
+          title: 'AI Chat',
+          tabBarIcon: ({ color, size }) => (
+            <Ionicons name="chatbubbles" size={size} color={color} />
           ),
         }}
       />
@@ -46,21 +55,24 @@ export default function TabsLayout() {
         }}
       />
       <Tabs.Screen
-        name="restaurants"
-        options={{
-          title: 'Restaurants',
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="restaurant" size={size} color={color} />
-          ),
-        }}
-      />
-      <Tabs.Screen
         name="profile"
         options={{
           title: 'Profile',
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="person" size={size} color={color} />
           ),
+        }}
+      />
+      <Tabs.Screen
+        name="scanner"
+        options={{
+          href: null, // Hidden from tab bar but accessible
+        }}
+      />
+      <Tabs.Screen
+        name="restaurants"
+        options={{
+          href: null, // Hidden from tab bar but accessible
         }}
       />
     </Tabs>
