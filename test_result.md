@@ -161,15 +161,18 @@ backend:
           
   - task: "Food logging (CRUD operations)"
     implemented: true
-    working: "NA"
+    working: true
     file: "/app/backend/server.py"
     stuck_count: 0
     priority: "high"
-    needs_retesting: true
+    needs_retesting: false
     status_history:
         - working: "NA"
           agent: "main"
           comment: "Implemented create, read, delete food log endpoints with daily summary calculations."
+        - working: true
+          agent: "testing"
+          comment: "✅ TESTED: All food logging APIs working correctly. Fixed MongoDB ObjectId serialization issue. Create, read (today/specific date), delete, and daily summary all functional. Calculations verified (calories, protein, carbs, fat multiplied by quantity)."
           
   - task: "Subscription management"
     implemented: true
