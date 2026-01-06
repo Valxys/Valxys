@@ -1,102 +1,107 @@
-diff --git a/backend/server.py b/backend/server.py
-index b23d58b..d4eb8cc 100644
---- a/backend/server.py
-+++ b/backend/server.py
-@@ -269,7 +269,7 @@ async def get_food_logs(user_id: str, date: Optional[str] = None):
-     else:
-         query["date"] = datetime.utcnow().strftime("%Y-%m-%d")
-     
--    logs = await db.food_logs.find(query).sort("logged_at", -1).to_list(1000)
-+    logs = await db.food_logs.find(query, {"_id": 0}).sort("logged_at", -1).to_list(1000)
-     return logs
- 
- @api_router.get("/food-logs/{user_id}/summary")
-@@ -277,7 +277,7 @@ async def get_daily_summary(user_id: str, date: Optional[str] = None):
-     if not date:
-         date = datetime.utcnow().strftime("%Y-%m-%d")
-     
--    logs = await db.food_logs.find({"user_id": user_id, "date": date}).to_list(1000)
-+    logs = await db.food_logs.find({"user_id": user_id, "date": date}, {"_id": 0}).to_list(1000)
-     
-     total_calories = sum(log["calories"] * log.get("quantity", 1) for log in logs)
-     total_protein = sum(log.get("protein", 0) * log.get("quantity", 1) for log in logs)
-diff --git a/test_result.md b/test_result.md
-index b63d2cb..b465542 100644
---- a/test_result.md
-+++ b/test_result.md
-@@ -135,11 +135,14 @@ backend:
-     file: "/app/backend/server.py"
-     stuck_count: 0
-     priority: "high"
--    needs_retesting: true
-+    needs_retesting: false
-     status_history:
-         - working: true
-           agent: "main"
-           comment: "Implemented barcode lookup endpoint. Mock barcodes available for common packaged foods."
-+        - working: true
-+          agent: "testing"
-+          comment: "✅ TESTED: All barcode lookup functionality working correctly. Valid barcodes (049000042566, 028400056212, 040000516538) return correct food data with nutrition info. Invalid barcodes properly return 404."
-           
-   - task: "Restaurant food lookup API"
-     implemented: true
-@@ -147,35 +150,44 @@ backend:
-     file: "/app/backend/server.py"
-     stuck_count: 0
-     priority: "high"
--    needs_retesting: true
-+    needs_retesting: false
-     status_history:
-         - working: true
-           agent: "main"
-           comment: "Implemented restaurant list and restaurant-specific food lookup endpoints."
-+        - working: true
-+          agent: "testing"
-+          comment: "✅ TESTED: Restaurant APIs working perfectly. Returns 5 restaurants (McDonald's, Subway, Starbucks, Pizza Hut, Chipotle). All restaurant menu items include complete nutrition data (calories, protein, carbs, fat, serving_size)."
-           
-   - task: "Food logging (CRUD operations)"
-     implemented: true
--    working: "NA"
-+    working: true
-     file: "/app/backend/server.py"
-     stuck_count: 0
-     priority: "high"
--    needs_retesting: true
-+    needs_retesting: false
-     status_history:
-         - working: "NA"
-           agent: "main"
-           comment: "Implemented create, read, delete food log endpoints with daily summary calculations."
-+        - working: true
-+          agent: "testing"
-+          comment: "✅ TESTED: All food logging APIs working correctly. Fixed MongoDB ObjectId serialization issue. Create, read (today/specific date), delete, and daily summary all functional. Calculations verified (calories, protein, carbs, fat multiplied by quantity)."
-           
-   - task: "Subscription management"
-     implemented: true
--    working: "NA"
-+    working: true
-     file: "/app/backend/server.py"
-     stuck_count: 0
-     priority: "medium"
--    needs_retesting: true
-+    needs_retesting: false
-     status_history:
-         - working: "NA"
-           agent: "main"
-           comment: "Implemented subscription update endpoint supporting trial, monthly, and yearly plans with proper date calculations."
-+        - working: true
-+          agent: "testing"
-+          comment: "✅ TESTED: Subscription management working perfectly. Successfully tested trial (7 days), monthly (30 days), and yearly (365 days) subscriptions. Date calculations correct, subscription_start and subscription_end fields properly set."
- 
- frontend:
-   - task: "Authentication screens (login/register)"
-@@ -282,4 +294,6 @@ test_plan:
- 
- agent_communication:
-     - agent: "main"
--      message: "Initial MVP implementation complete. All core features implemented: authentication, food tracking, barcode scanning, restaurant lookup, subscription plans with pricing ($9.99/month, $79.99/year saving $40), and ad system (3 min for free, 5 min for trial). Ready for backend testing."
-\ No newline at end of file
-+      message: "Initial MVP implementation complete. All core features implemented: authentication, food tracking, barcode scanning, restaurant lookup, subscription plans with pricing ($9.99/month, $79.99/year saving $40), and ad system (3 min for free, 5 min for trial). Ready for backend testing."
-+    - agent: "testing"
-+      message: "✅ BACKEND TESTING COMPLETE: All 27 backend API tests passed successfully! Fixed MongoDB ObjectId serialization issue in food logging endpoints. Authentication, food search, barcode lookup, restaurant APIs, food logging (CRUD + daily summary), and subscription management all working correctly. Backend is production-ready."
-\ No newline at end of file
+diff --git a/model.patch b/model.patch
+index 240966c..e69de29 100644
+--- a/model.patch
++++ b/model.patch
+@@ -1,102 +0,0 @@
+-diff --git a/backend/server.py b/backend/server.py
+-index b23d58b..d4eb8cc 100644
+---- a/backend/server.py
+-+++ b/backend/server.py
+-@@ -269,7 +269,7 @@ async def get_food_logs(user_id: str, date: Optional[str] = None):
+-     else:
+-         query["date"] = datetime.utcnow().strftime("%Y-%m-%d")
+-     
+--    logs = await db.food_logs.find(query).sort("logged_at", -1).to_list(1000)
+-+    logs = await db.food_logs.find(query, {"_id": 0}).sort("logged_at", -1).to_list(1000)
+-     return logs
+- 
+- @api_router.get("/food-logs/{user_id}/summary")
+-@@ -277,7 +277,7 @@ async def get_daily_summary(user_id: str, date: Optional[str] = None):
+-     if not date:
+-         date = datetime.utcnow().strftime("%Y-%m-%d")
+-     
+--    logs = await db.food_logs.find({"user_id": user_id, "date": date}).to_list(1000)
+-+    logs = await db.food_logs.find({"user_id": user_id, "date": date}, {"_id": 0}).to_list(1000)
+-     
+-     total_calories = sum(log["calories"] * log.get("quantity", 1) for log in logs)
+-     total_protein = sum(log.get("protein", 0) * log.get("quantity", 1) for log in logs)
+-diff --git a/test_result.md b/test_result.md
+-index b63d2cb..b465542 100644
+---- a/test_result.md
+-+++ b/test_result.md
+-@@ -135,11 +135,14 @@ backend:
+-     file: "/app/backend/server.py"
+-     stuck_count: 0
+-     priority: "high"
+--    needs_retesting: true
+-+    needs_retesting: false
+-     status_history:
+-         - working: true
+-           agent: "main"
+-           comment: "Implemented barcode lookup endpoint. Mock barcodes available for common packaged foods."
+-+        - working: true
+-+          agent: "testing"
+-+          comment: "✅ TESTED: All barcode lookup functionality working correctly. Valid barcodes (049000042566, 028400056212, 040000516538) return correct food data with nutrition info. Invalid barcodes properly return 404."
+-           
+-   - task: "Restaurant food lookup API"
+-     implemented: true
+-@@ -147,35 +150,44 @@ backend:
+-     file: "/app/backend/server.py"
+-     stuck_count: 0
+-     priority: "high"
+--    needs_retesting: true
+-+    needs_retesting: false
+-     status_history:
+-         - working: true
+-           agent: "main"
+-           comment: "Implemented restaurant list and restaurant-specific food lookup endpoints."
+-+        - working: true
+-+          agent: "testing"
+-+          comment: "✅ TESTED: Restaurant APIs working perfectly. Returns 5 restaurants (McDonald's, Subway, Starbucks, Pizza Hut, Chipotle). All restaurant menu items include complete nutrition data (calories, protein, carbs, fat, serving_size)."
+-           
+-   - task: "Food logging (CRUD operations)"
+-     implemented: true
+--    working: "NA"
+-+    working: true
+-     file: "/app/backend/server.py"
+-     stuck_count: 0
+-     priority: "high"
+--    needs_retesting: true
+-+    needs_retesting: false
+-     status_history:
+-         - working: "NA"
+-           agent: "main"
+-           comment: "Implemented create, read, delete food log endpoints with daily summary calculations."
+-+        - working: true
+-+          agent: "testing"
+-+          comment: "✅ TESTED: All food logging APIs working correctly. Fixed MongoDB ObjectId serialization issue. Create, read (today/specific date), delete, and daily summary all functional. Calculations verified (calories, protein, carbs, fat multiplied by quantity)."
+-           
+-   - task: "Subscription management"
+-     implemented: true
+--    working: "NA"
+-+    working: true
+-     file: "/app/backend/server.py"
+-     stuck_count: 0
+-     priority: "medium"
+--    needs_retesting: true
+-+    needs_retesting: false
+-     status_history:
+-         - working: "NA"
+-           agent: "main"
+-           comment: "Implemented subscription update endpoint supporting trial, monthly, and yearly plans with proper date calculations."
+-+        - working: true
+-+          agent: "testing"
+-+          comment: "✅ TESTED: Subscription management working perfectly. Successfully tested trial (7 days), monthly (30 days), and yearly (365 days) subscriptions. Date calculations correct, subscription_start and subscription_end fields properly set."
+- 
+- frontend:
+-   - task: "Authentication screens (login/register)"
+-@@ -282,4 +294,6 @@ test_plan:
+- 
+- agent_communication:
+-     - agent: "main"
+--      message: "Initial MVP implementation complete. All core features implemented: authentication, food tracking, barcode scanning, restaurant lookup, subscription plans with pricing ($9.99/month, $79.99/year saving $40), and ad system (3 min for free, 5 min for trial). Ready for backend testing."
+-\ No newline at end of file
+-+      message: "Initial MVP implementation complete. All core features implemented: authentication, food tracking, barcode scanning, restaurant lookup, subscription plans with pricing ($9.99/month, $79.99/year saving $40), and ad system (3 min for free, 5 min for trial). Ready for backend testing."
+-+    - agent: "testing"
+-+      message: "✅ BACKEND TESTING COMPLETE: All 27 backend API tests passed successfully! Fixed MongoDB ObjectId serialization issue in food logging endpoints. Authentication, food search, barcode lookup, restaurant APIs, food logging (CRUD + daily summary), and subscription management all working correctly. Backend is production-ready."
+-\ No newline at end of file
