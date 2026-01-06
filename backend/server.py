@@ -902,61 +902,6 @@ async def delete_exercise_log(log_id: str, current_user: User = Depends(require_
     await db.exercise_logs.delete_one({"id": log_id})
     return {"message": "Exercise log deleted"}
 
-# Exercise Routes
-@api_router.get("/exercises/search")
-async def search_exercises(query: str):
-    query_lower = query.lower()
-    results = [ex for ex in EXERCISE_DATABASE if query_lower in ex["name"].lower() or query_lower in ex["category"].lower()]
-    return results[:30]
-
-@api_router.get("/exercises/categories")
-async def get_exercise_categories():
-    return sorted(list(set([ex["category"] for ex in EXERCISE_DATABASE])))
-
-@api_router.get("/exercises/category/{category}")
-async def get_exercises_by_category(category: str):
-    return [ex for ex in EXERCISE_DATABASE if ex["category"] == category]
-
-@api_router.post("/exercise-logs")
-async def create_exercise_log(log: ExerciseLogCreate, current_user: User = Depends(require_user)):
-    calories_burned = log.duration_minutes * log.calories_per_minute
-    log_obj = ExerciseLog(
-        user_id=log.user_id,
-        exercise_name=log.exercise_name,
-        duration_minutes=log.duration_minutes,
-        calories_burned=calories_burned,
-        category=log.category,
-        intensity=log.intensity
-    )
-    await db.exercise_logs.insert_one(log_obj.dict())
-    return log_obj
-
-@api_router.get("/exercise-logs/{user_id}")
-async def get_exercise_logs(user_id: str, date: Optional[str] = None, current_user: User = Depends(require_user)):
-    if current_user.user_id != user_id:
-        raise HTTPException(status_code=403, detail="Access denied")
-    query = {"user_id": user_id, "date": date if date else datetime.now(timezone.utc).strftime("%Y-%m-%d")}
-    return await db.exercise_logs.find(query, {"_id": 0}).sort("logged_at", -1).to_list(1000)
-
-@api_router.get("/exercise-logs/{user_id}/summary")
-async def get_exercise_summary(user_id: str, date: Optional[str] = None, current_user: User = Depends(require_user)):
-    if current_user.user_id != user_id:
-        raise HTTPException(status_code=403, detail="Access denied")
-    if not date:
-        date = datetime.now(timezone.utc).strftime("%Y-%m-%d")
-    logs = await db.exercise_logs.find({"user_id": user_id, "date": date}, {"_id": 0}).to_list(1000)
-    total_burned = sum(log["calories_burned"] for log in logs)
-    total_duration = sum(log["duration_minutes"] for log in logs)
-    return {"date": date, "total_calories_burned": round(total_burned, 1), "total_duration_minutes": round(total_duration, 1), "exercises_count": len(logs)}
-
-@api_router.delete("/exercise-logs/{log_id}")
-async def delete_exercise_log(log_id: str, current_user: User = Depends(require_user)):
-    log = await db.exercise_logs.find_one({"id": log_id}, {"_id": 0})
-    if not log or log["user_id"] != current_user.user_id:
-        raise HTTPException(status_code=404, detail="Exercise log not found")
-    await db.exercise_logs.delete_one({"id": log_id})
-    return {"message": "Exercise log deleted"}
-
 # Subscription Routes
 @api_router.post("/subscription/update")
 async def update_subscription(sub: SubscriptionUpdate, current_user: User = Depends(require_user)):
