@@ -135,6 +135,60 @@ class ExerciseLogCreate(BaseModel):
     category: str
     intensity: str
 
+class WeightLog(BaseModel):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    user_id: str
+    weight_kg: float
+    weight_lbs: float
+    bmi: Optional[float] = None
+    logged_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    date: str = Field(default_factory=lambda: datetime.now(timezone.utc).strftime("%Y-%m-%d"))
+
+class WeightLogCreate(BaseModel):
+    user_id: str
+    weight_kg: Optional[float] = None
+    weight_lbs: Optional[float] = None
+    height_cm: Optional[float] = None
+
+class WaterLog(BaseModel):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    user_id: str
+    glasses: int
+    ml: float
+    logged_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    date: str = Field(default_factory=lambda: datetime.now(timezone.utc).strftime("%Y-%m-%d"))
+
+class WaterLogCreate(BaseModel):
+    user_id: str
+    glasses: int = 1
+
+class Goal(BaseModel):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    user_id: str
+    goal_type: str  # calorie, weight, water, exercise
+    target_value: float
+    current_value: float = 0
+    deadline: Optional[datetime] = None
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    achieved: bool = False
+
+class GoalCreate(BaseModel):
+    user_id: str
+    goal_type: str
+    target_value: float
+    deadline: Optional[str] = None
+
+class ChatMessage(BaseModel):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    user_id: str
+    message: str
+    response: str
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class ChatRequest(BaseModel):
+    user_id: str
+    message: str
+
 # ==================== AUTH HELPERS ====================
 
 async def get_current_user(authorization: Optional[str] = Header(None)) -> Optional[User]:
