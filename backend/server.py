@@ -109,6 +109,32 @@ class Notification(BaseModel):
     read: bool = False
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
+class Exercise(BaseModel):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    name: str
+    calories_per_minute: float
+    category: str  # cardio, strength, sports, flexibility, daily
+    intensity: str  # low, moderate, high
+
+class ExerciseLog(BaseModel):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    user_id: str
+    exercise_name: str
+    duration_minutes: float
+    calories_burned: float
+    category: str
+    intensity: str
+    logged_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    date: str = Field(default_factory=lambda: datetime.now(timezone.utc).strftime("%Y-%m-%d"))
+
+class ExerciseLogCreate(BaseModel):
+    user_id: str
+    exercise_name: str
+    duration_minutes: float
+    calories_per_minute: float
+    category: str
+    intensity: str
+
 # ==================== AUTH HELPERS ====================
 
 async def get_current_user(authorization: Optional[str] = Header(None)) -> Optional[User]:
