@@ -940,6 +940,129 @@ async def update_calorie_goal(goal: int, current_user: User = Depends(require_us
     )
     return {"message": "Calorie goal updated", "goal": goal}
 
+# Premium Feature Routes (Subscription Required)
+
+# Weight Tracking
+@api_router.post("/weight-logs")
+async def create_weight_log(log: WeightLogCreate, current_user: User = Depends(require_user)):
+    if current_user.subscription_type == "free":
+        raise HTTPException(status_code=403, detail="Weight tracking is a premium feature")
+    
+    weight_kg = log.weight_kg if log.weight_kg else log.weight_lbs * 0.453592
+    weight_lbs = log.weight_lbs if log.weight_lbs else log.weight_kg * 2.20462
+    bmi = (weight_kg / ((log.height_cm / 100) ** 2)) if log.height_cm else None
+    
+    log_obj = WeightLog(user_id=log.user_id, weight_kg=round(weight_kg, 1), weight_lbs=round(weight_lbs, 1), bmi=round(bmi, 1) if bmi else None)
+    await db.weight_logs.insert_one(log_obj.dict())
+    return log_obj
+
+@api_router.get("/weight-logs/{user_id}")
+async def get_weight_logs(user_id: str, days: int = 30, current_user: User = Depends(require_user)):
+    if current_user.user_id != user_id or current_user.subscription_type == "free":
+        raise HTTPException(status_code=403, detail="Access denied")
+    logs = await db.weight_logs.find({"user_id": user_id}, {"_id": 0}).sort("logged_at", -1).limit(days).to_list(days)
+    return list(reversed(logs))
+
+# Water Tracking
+@api_router.post("/water-logs")
+async def create_water_log(log: WaterLogCreate, current_user: User = Depends(require_user)):
+    if current_user.subscription_type == "free":
+        raise HTTPException(status_code=403, detail="Water tracking is a premium feature")
+    
+    log_obj = WaterLog(user_id=log.user_id, glasses=log.glasses, ml=log.glasses * 250)
+    await db.water_logs.insert_one(log_obj.dict())
+    return log_obj
+
+@api_router.get("/water-logs/{user_id}/today")
+async def get_water_today(user_id: str, current_user: User = Depends(require_user)):
+    if current_user.user_id != user_id or current_user.subscription_type == "free":
+        raise HTTPException(status_code=403, detail="Access denied")
+    date = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    logs = await db.water_logs.find({"user_id": user_id, "date": date}, {"_id": 0}).to_list(1000)
+    total_glasses = sum(log["glasses"] for log in logs)
+    return {"date": date, "total_glasses": total_glasses, "goal": 8, "progress": min(100, (total_glasses / 8) * 100)}
+
+# Goals
+@api_router.post("/goals")
+async def create_goal(goal: GoalCreate, current_user: User = Depends(require_user)):
+    if current_user.subscription_type == "free":
+        raise HTTPException(status_code=403, detail="Custom goals are a premium feature")
+    
+    deadline = datetime.fromisoformat(goal.deadline) if goal.deadline else None
+    goal_obj = Goal(user_id=goal.user_id, goal_type=goal.goal_type, target_value=goal.target_value, deadline=deadline)
+    await db.goals.insert_one(goal_obj.dict())
+    return goal_obj
+
+@api_router.get("/goals/{user_id}")
+async def get_goals(user_id: str, current_user: User = Depends(require_user)):
+    if current_user.user_id != user_id or current_user.subscription_type == "free":
+        raise HTTPException(status_code=403, detail="Access denied")
+    goals = await db.goals.find({"user_id": user_id}, {"_id": 0}).sort("created_at", -1).to_list(100)
+    return goals
+
+# AI Chat
+@api_router.post("/chat")
+async def chat_with_ai(request: ChatRequest, current_user: User = Depends(require_user)):
+    if current_user.subscription_type == "free":
+        raise HTTPException(status_code=403, detail="AI Diet Coach is a premium feature")
+    
+    try:
+        llm_key = os.environ.get('EMERGENT_LLM_KEY')
+        chat = LlmChat(
+            api_key=llm_key,
+            session_id=f"diet_coach_{request.user_id}",
+            system_message="""You are a professional nutritionist and diet coach. Provide helpful, evidence-based advice on:
+- Healthy eating habits
+- Meal planning and preparation
+- Nutrition for weight loss/gain
+- Dietary requirements and restrictions
+- Food combinations and recipes
+- Calorie and macro guidance
+
+Be supportive, encouraging, and practical. Keep responses concise (2-3 paragraphs max)."""
+        ).with_model("openai", "gpt-4o")
+        
+        user_message = UserMessage(text=request.message)
+        response = await chat.send_message(user_message)
+        
+        chat_obj = ChatMessage(user_id=request.user_id, message=request.message, response=response)
+        await db.chat_history.insert_one(chat_obj.dict())
+        
+        return {"message": request.message, "response": response}
+    except Exception as e:
+        logging.error(f"Chat error: {e}")
+        raise HTTPException(status_code=500, detail="AI service unavailable")
+
+@api_router.get("/chat/{user_id}/history")
+async def get_chat_history(user_id: str, limit: int = 50, current_user: User = Depends(require_user)):
+    if current_user.user_id != user_id or current_user.subscription_type == "free":
+        raise HTTPException(status_code=403, detail="Access denied")
+    history = await db.chat_history.find({"user_id": user_id}, {"_id": 0}).sort("created_at", -1).limit(limit).to_list(limit)
+    return list(reversed(history))
+
+# Nutrition Insights
+@api_router.get("/insights/{user_id}")
+async def get_nutrition_insights(user_id: str, days: int = 7, current_user: User = Depends(require_user)):
+    if current_user.user_id != user_id or current_user.subscription_type == "free":
+        raise HTTPException(status_code=403, detail="Nutrition insights are a premium feature")
+    
+    # Get last N days of data
+    insights = []
+    for i in range(days):
+        date = (datetime.now(timezone.utc) - timedelta(days=i)).strftime("%Y-%m-%d")
+        food_logs = await db.food_logs.find({"user_id": user_id, "date": date}, {"_id": 0}).to_list(1000)
+        exercise_logs = await db.exercise_logs.find({"user_id": user_id, "date": date}, {"_id": 0}).to_list(1000)
+        
+        total_cal = sum(log["calories"] * log.get("quantity", 1) for log in food_logs)
+        total_protein = sum(log.get("protein", 0) * log.get("quantity", 1) for log in food_logs)
+        total_carbs = sum(log.get("carbs", 0) * log.get("quantity", 1) for log in food_logs)
+        total_fat = sum(log.get("fat", 0) * log.get("quantity", 1) for log in food_logs)
+        burned = sum(log["calories_burned"] for log in exercise_logs)
+        
+        insights.append({"date": date, "calories": total_cal, "protein": total_protein, "carbs": total_carbs, "fat": total_fat, "burned": burned, "net": total_cal - burned})
+    
+    return list(reversed(insights))
+
 # Notification Routes
 @api_router.get("/notifications")
 async def get_notifications(current_user: User = Depends(require_user)):
