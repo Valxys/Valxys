@@ -164,7 +164,7 @@ export default function Home() {
         <View style={styles.header}>
           <View style={styles.headerTop}>
             <View style={styles.brandContainer}>
-              <Ionicons name=\"leaf\" size={28} color=\"#fff\" />
+              <Ionicons name="leaf" size={28} color="#fff" />
               <Text style={styles.brandText}>Lyfe</Text>
             </View>
           </View>
