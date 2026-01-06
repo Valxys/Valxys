@@ -329,9 +329,23 @@ const styles = StyleSheet.create({
     padding: 20,
     paddingBottom: 30,
   },
-  headerTitle: {
+  headerTop: {
+    marginBottom: 15,
+  },
+  brandContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  brandText: {
     fontSize: 24,
     fontWeight: 'bold',
+    color: '#fff',
+    marginLeft: 8,
+    letterSpacing: 1,
+  },
+  headerTitle: {
+    fontSize: 20,
+    fontWeight: '600',
     color: '#fff',
     marginBottom: 15,
   },
