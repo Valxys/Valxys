@@ -965,14 +965,11 @@ async def update_calorie_goal(goal: int, current_user: User = Depends(require_us
     )
     return {"message": "Calorie goal updated", "goal": goal}
 
-# Premium Feature Routes (Subscription Required)
+# Premium Feature Routes (Only AI Chat requires subscription)
 
-# Weight Tracking
+# Weight Tracking (FREE)
 @api_router.post("/weight-logs")
 async def create_weight_log(log: WeightLogCreate, current_user: User = Depends(require_user)):
-    if current_user.subscription_type == "free":
-        raise HTTPException(status_code=403, detail="Weight tracking is a premium feature")
-    
     weight_kg = log.weight_kg if log.weight_kg else log.weight_lbs * 0.453592
     weight_lbs = log.weight_lbs if log.weight_lbs else log.weight_kg * 2.20462
     bmi = (weight_kg / ((log.height_cm / 100) ** 2)) if log.height_cm else None
@@ -983,36 +980,30 @@ async def create_weight_log(log: WeightLogCreate, current_user: User = Depends(r
 
 @api_router.get("/weight-logs/{user_id}")
 async def get_weight_logs(user_id: str, days: int = 30, current_user: User = Depends(require_user)):
-    if current_user.user_id != user_id or current_user.subscription_type == "free":
+    if current_user.user_id != user_id:
         raise HTTPException(status_code=403, detail="Access denied")
     logs = await db.weight_logs.find({"user_id": user_id}, {"_id": 0}).sort("logged_at", -1).limit(days).to_list(days)
     return list(reversed(logs))
 
-# Water Tracking
+# Water Tracking (FREE)
 @api_router.post("/water-logs")
 async def create_water_log(log: WaterLogCreate, current_user: User = Depends(require_user)):
-    if current_user.subscription_type == "free":
-        raise HTTPException(status_code=403, detail="Water tracking is a premium feature")
-    
     log_obj = WaterLog(user_id=log.user_id, glasses=log.glasses, ml=log.glasses * 250)
     await db.water_logs.insert_one(log_obj.dict())
     return log_obj
 
 @api_router.get("/water-logs/{user_id}/today")
 async def get_water_today(user_id: str, current_user: User = Depends(require_user)):
-    if current_user.user_id != user_id or current_user.subscription_type == "free":
+    if current_user.user_id != user_id:
         raise HTTPException(status_code=403, detail="Access denied")
     date = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     logs = await db.water_logs.find({"user_id": user_id, "date": date}, {"_id": 0}).to_list(1000)
     total_glasses = sum(log["glasses"] for log in logs)
     return {"date": date, "total_glasses": total_glasses, "goal": 8, "progress": min(100, (total_glasses / 8) * 100)}
 
-# Goals
+# Goals (FREE)
 @api_router.post("/goals")
 async def create_goal(goal: GoalCreate, current_user: User = Depends(require_user)):
-    if current_user.subscription_type == "free":
-        raise HTTPException(status_code=403, detail="Custom goals are a premium feature")
-    
     deadline = datetime.fromisoformat(goal.deadline) if goal.deadline else None
     goal_obj = Goal(user_id=goal.user_id, goal_type=goal.goal_type, target_value=goal.target_value, deadline=deadline)
     await db.goals.insert_one(goal_obj.dict())
@@ -1020,31 +1011,36 @@ async def create_goal(goal: GoalCreate, current_user: User = Depends(require_use
 
 @api_router.get("/goals/{user_id}")
 async def get_goals(user_id: str, current_user: User = Depends(require_user)):
-    if current_user.user_id != user_id or current_user.subscription_type == "free":
+    if current_user.user_id != user_id:
         raise HTTPException(status_code=403, detail="Access denied")
     goals = await db.goals.find({"user_id": user_id}, {"_id": 0}).sort("created_at", -1).to_list(100)
     return goals
 
-# AI Chat
+# AI Chat (PREMIUM ONLY - Food Calorie Estimator)
 @api_router.post("/chat")
 async def chat_with_ai(request: ChatRequest, current_user: User = Depends(require_user)):
     if current_user.subscription_type == "free":
-        raise HTTPException(status_code=403, detail="AI Diet Coach is a premium feature")
+        raise HTTPException(status_code=403, detail="AI Calorie Chat is a premium feature. Upgrade to get instant calorie estimates for any food!")
     
     try:
         llm_key = os.environ.get('EMERGENT_LLM_KEY')
         chat = LlmChat(
             api_key=llm_key,
-            session_id=f"diet_coach_{request.user_id}",
-            system_message="""You are a professional nutritionist and diet coach. Provide helpful, evidence-based advice on:
-- Healthy eating habits
-- Meal planning and preparation
-- Nutrition for weight loss/gain
-- Dietary requirements and restrictions
-- Food combinations and recipes
-- Calorie and macro guidance
+            session_id=f"calorie_chat_{request.user_id}",
+            system_message="""You are an AI calorie estimation expert. When users describe or ask about food, provide:
+1. Estimated calories (be specific)
+2. Protein, carbs, fat breakdown
+3. Serving size assumption
+4. Brief nutritional insight
 
-Be supportive, encouraging, and practical. Keep responses concise (2-3 paragraphs max)."""
+Format response as:
+**[Food Name]**
+Calories: [X] cal
+Protein: [X]g | Carbs: [X]g | Fat: [X]g
+Serving: [description]
+💡 [One helpful tip]
+
+Be conversational but concise. If unsure about specifics, make reasonable estimates and mention it."""
         ).with_model("openai", "gpt-4o")
         
         user_message = UserMessage(text=request.message)
@@ -1060,16 +1056,16 @@ Be supportive, encouraging, and practical. Keep responses concise (2-3 paragraph
 
 @api_router.get("/chat/{user_id}/history")
 async def get_chat_history(user_id: str, limit: int = 50, current_user: User = Depends(require_user)):
-    if current_user.user_id != user_id or current_user.subscription_type == "free":
+    if current_user.user_id != user_id:
         raise HTTPException(status_code=403, detail="Access denied")
     history = await db.chat_history.find({"user_id": user_id}, {"_id": 0}).sort("created_at", -1).limit(limit).to_list(limit)
     return list(reversed(history))
 
-# Nutrition Insights
+# Nutrition Insights (FREE)
 @api_router.get("/insights/{user_id}")
 async def get_nutrition_insights(user_id: str, days: int = 7, current_user: User = Depends(require_user)):
-    if current_user.user_id != user_id or current_user.subscription_type == "free":
-        raise HTTPException(status_code=403, detail="Nutrition insights are a premium feature")
+    if current_user.user_id != user_id:
+        raise HTTPException(status_code=403, detail="Access denied")
     
     # Get last N days of data
     insights = []
