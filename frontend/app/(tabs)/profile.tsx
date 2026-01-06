@@ -1,0 +1,433 @@
+import React, { useState, useEffect } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  TouchableOpacity,
+  Alert,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useRouter } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+import { subscriptionAPI } from '../../utils/api';
+import Modal from 'react-native-modal';
+
+export default function Profile() {
+  const router = useRouter();
+  const [user, setUser] = useState<any>(null);
+  const [showSubscriptionModal, setShowSubscriptionModal] = useState(false);
+
+  useEffect(() => {
+    loadUser();
+  }, []);
+
+  const loadUser = async () => {
+    try {
+      const userData = await AsyncStorage.getItem('user');
+      if (userData) {
+        setUser(JSON.parse(userData));
+      }
+    } catch (error) {
+      console.error('Error loading user:', error);
+    }
+  };
+
+  const handleLogout = async () => {
+    Alert.alert('Logout', 'Are you sure you want to logout?', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Logout',
+        style: 'destructive',
+        onPress: async () => {
+          await AsyncStorage.removeItem('user');
+          router.replace('/(auth)/login');
+        },
+      },
+    ]);
+  };
+
+  const handleSubscribe = async (type: string) => {
+    if (!user) return;
+
+    try {
+      await subscriptionAPI.updateSubscription(user.id, type);
+      const updatedUser = { ...user, subscription_type: type };
+      setUser(updatedUser);
+      await AsyncStorage.setItem('user', JSON.stringify(updatedUser));
+      setShowSubscriptionModal(false);
+
+      let message = '';
+      if (type === 'trial') {
+        message = 'Your 7-day free trial has started!';
+      } else if (type === 'monthly') {
+        message = 'Successfully subscribed to Monthly Plan!';
+      } else if (type === 'yearly') {
+        message = 'Successfully subscribed to Yearly Plan! You save $40!';
+      }
+
+      Alert.alert('Success', message);
+    } catch (error) {
+      Alert.alert('Error', 'Failed to update subscription');
+    }
+  };
+
+  const getSubscriptionStatus = () => {
+    if (!user) return 'Free';
+
+    switch (user.subscription_type) {
+      case 'trial':
+        return 'Free Trial (7 days)';
+      case 'monthly':
+        return 'Premium Monthly';
+      case 'yearly':
+        return 'Premium Yearly';
+      default:
+        return 'Free';
+    }
+  };
+
+  const getSubscriptionColor = () => {
+    if (!user) return '#999';
+
+    switch (user.subscription_type) {
+      case 'trial':
+        return '#FF9800';
+      case 'monthly':
+      case 'yearly':
+        return '#4CAF50';
+      default:
+        return '#999';
+    }
+  };
+
+  return (
+    <SafeAreaView style={styles.container} edges={['top']}>
+      <ScrollView>
+        <View style={styles.header}>
+          <View style={styles.avatarContainer}>
+            <Ionicons name="person" size={60} color="#fff" />
+          </View>
+          <Text style={styles.name}>{user?.name || 'User'}</Text>
+          <Text style={styles.email}>{user?.email || ''}</Text>
+        </View>
+
+        <View style={styles.section}>
+          <View style={styles.subscriptionCard}>
+            <View style={styles.subscriptionHeader}>
+              <Ionicons name="diamond" size={24} color={getSubscriptionColor()} />
+              <Text style={styles.subscriptionTitle}>Subscription</Text>
+            </View>
+            <Text style={[styles.subscriptionStatus, { color: getSubscriptionColor() }]}>
+              {getSubscriptionStatus()}
+            </Text>
+
+            {(user?.subscription_type === 'free' || !user?.subscription_type) && (
+              <TouchableOpacity
+                style={styles.upgradeButton}
+                onPress={() => setShowSubscriptionModal(true)}
+              >
+                <Text style={styles.upgradeButtonText}>Upgrade Now</Text>
+              </TouchableOpacity>
+            )}
+
+            {user?.subscription_type === 'trial' && (
+              <TouchableOpacity
+                style={styles.upgradeButton}
+                onPress={() => setShowSubscriptionModal(true)}
+              >
+                <Text style={styles.upgradeButtonText}>Upgrade to Premium</Text>
+              </TouchableOpacity>
+            )}
+
+            {(user?.subscription_type === 'monthly' || user?.subscription_type === 'yearly') && (
+              <View style={styles.premiumBadge}>
+                <Ionicons name="checkmark-circle" size={20} color="#4CAF50" />
+                <Text style={styles.premiumText}>No Ads - Premium Member</Text>
+              </View>
+            )}
+          </View>
+        </View>
+
+        <View style={styles.section}>
+          <TouchableOpacity style={styles.menuItem}>
+            <Ionicons name="settings-outline" size={24} color="#666" />
+            <Text style={styles.menuText}>Settings</Text>
+            <Ionicons name="chevron-forward" size={24} color="#ccc" />
+          </TouchableOpacity>
+
+          <TouchableOpacity style={styles.menuItem}>
+            <Ionicons name="help-circle-outline" size={24} color="#666" />
+            <Text style={styles.menuText}>Help & Support</Text>
+            <Ionicons name="chevron-forward" size={24} color="#ccc" />
+          </TouchableOpacity>
+
+          <TouchableOpacity style={styles.menuItem}>
+            <Ionicons name="document-text-outline" size={24} color="#666" />
+            <Text style={styles.menuText}>Terms & Privacy</Text>
+            <Ionicons name="chevron-forward" size={24} color="#ccc" />
+          </TouchableOpacity>
+
+          <TouchableOpacity style={styles.menuItem} onPress={handleLogout}>
+            <Ionicons name="log-out-outline" size={24} color="#f44336" />
+            <Text style={[styles.menuText, { color: '#f44336' }]}>Logout</Text>
+            <Ionicons name="chevron-forward" size={24} color="#ccc" />
+          </TouchableOpacity>
+        </View>
+      </ScrollView>
+
+      {/* Subscription Modal */}
+      <Modal
+        isVisible={showSubscriptionModal}
+        onBackdropPress={() => setShowSubscriptionModal(false)}
+        style={styles.modal}
+      >
+        <View style={styles.modalContent}>
+          <Text style={styles.modalTitle}>Choose Your Plan</Text>
+
+          {(user?.subscription_type === 'free' || !user?.subscription_type) && (
+            <TouchableOpacity
+              style={styles.planCard}
+              onPress={() => handleSubscribe('trial')}
+            >
+              <View style={styles.planHeader}>
+                <Text style={styles.planName}>7-Day Free Trial</Text>
+                <Ionicons name="gift" size={24} color="#FF9800" />
+              </View>
+              <Text style={styles.planPrice}>FREE</Text>
+              <Text style={styles.planFeature}>• All features included</Text>
+              <Text style={styles.planFeature}>• Ads every 5 minutes</Text>
+              <Text style={styles.planFeature}>• Cancel anytime</Text>
+            </TouchableOpacity>
+          )}
+
+          <TouchableOpacity
+            style={styles.planCard}
+            onPress={() => handleSubscribe('monthly')}
+          >
+            <View style={styles.planHeader}>
+              <Text style={styles.planName}>Monthly Plan</Text>
+              <Ionicons name="calendar" size={24} color="#4CAF50" />
+            </View>
+            <Text style={styles.planPrice}>$9.99/month</Text>
+            <Text style={styles.planFeature}>• No ads</Text>
+            <Text style={styles.planFeature}>• Full access to all features</Text>
+            <Text style={styles.planFeature}>• Cancel anytime</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.planCard, styles.popularPlan]}
+            onPress={() => handleSubscribe('yearly')}
+          >
+            <View style={styles.savingsBadge}>
+              <Text style={styles.savingsText}>SAVE $40</Text>
+            </View>
+            <View style={styles.planHeader}>
+              <Text style={styles.planName}>Yearly Plan</Text>
+              <Ionicons name="diamond" size={24} color="#4CAF50" />
+            </View>
+            <View style={styles.priceRow}>
+              <Text style={styles.planPrice}>$79.99/year</Text>
+              <Text style={styles.strikePrice}>$119.88</Text>
+            </View>
+            <Text style={styles.planFeature}>• No ads</Text>
+            <Text style={styles.planFeature}>• Full access to all features</Text>
+            <Text style={styles.planFeature}>• Best value - Save $40!</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.closeButton}
+            onPress={() => setShowSubscriptionModal(false)}
+          >
+            <Text style={styles.closeButtonText}>Maybe Later</Text>
+          </TouchableOpacity>
+        </View>
+      </Modal>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: '#f5f5f5',
+  },
+  header: {
+    backgroundColor: '#4CAF50',
+    padding: 30,
+    alignItems: 'center',
+  },
+  avatarContainer: {
+    width: 100,
+    height: 100,
+    borderRadius: 50,
+    backgroundColor: 'rgba(255,255,255,0.3)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 15,
+  },
+  name: {
+    fontSize: 24,
+    fontWeight: 'bold',
+    color: '#fff',
+    marginBottom: 5,
+  },
+  email: {
+    fontSize: 16,
+    color: '#fff',
+    opacity: 0.9,
+  },
+  section: {
+    margin: 20,
+  },
+  subscriptionCard: {
+    backgroundColor: '#fff',
+    borderRadius: 15,
+    padding: 20,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  subscriptionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 10,
+  },
+  subscriptionTitle: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: '#333',
+    marginLeft: 10,
+  },
+  subscriptionStatus: {
+    fontSize: 20,
+    fontWeight: '600',
+    marginBottom: 15,
+  },
+  upgradeButton: {
+    backgroundColor: '#4CAF50',
+    padding: 15,
+    borderRadius: 10,
+    alignItems: 'center',
+  },
+  upgradeButtonText: {
+    color: '#fff',
+    fontSize: 16,
+    fontWeight: 'bold',
+  },
+  premiumBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#E8F5E9',
+    padding: 12,
+    borderRadius: 10,
+  },
+  premiumText: {
+    fontSize: 16,
+    color: '#4CAF50',
+    fontWeight: '600',
+    marginLeft: 10,
+  },
+  menuItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#fff',
+    padding: 15,
+    borderRadius: 10,
+    marginBottom: 10,
+  },
+  menuText: {
+    flex: 1,
+    fontSize: 16,
+    color: '#333',
+    marginLeft: 15,
+  },
+  modal: {
+    justifyContent: 'flex-end',
+    margin: 0,
+  },
+  modalContent: {
+    backgroundColor: '#fff',
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    padding: 25,
+    maxHeight: '90%',
+  },
+  modalTitle: {
+    fontSize: 26,
+    fontWeight: 'bold',
+    color: '#333',
+    marginBottom: 20,
+    textAlign: 'center',
+  },
+  planCard: {
+    backgroundColor: '#f5f5f5',
+    borderRadius: 15,
+    padding: 20,
+    marginBottom: 15,
+    borderWidth: 2,
+    borderColor: '#e0e0e0',
+  },
+  popularPlan: {
+    borderColor: '#4CAF50',
+    backgroundColor: '#E8F5E9',
+  },
+  savingsBadge: {
+    position: 'absolute',
+    top: -10,
+    right: 20,
+    backgroundColor: '#FF5722',
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: 12,
+  },
+  savingsText: {
+    color: '#fff',
+    fontWeight: 'bold',
+    fontSize: 12,
+  },
+  planHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 10,
+  },
+  planName: {
+    fontSize: 20,
+    fontWeight: 'bold',
+    color: '#333',
+  },
+  priceRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 10,
+  },
+  planPrice: {
+    fontSize: 24,
+    fontWeight: 'bold',
+    color: '#4CAF50',
+    marginBottom: 10,
+  },
+  strikePrice: {
+    fontSize: 16,
+    color: '#999',
+    textDecorationLine: 'line-through',
+    marginLeft: 10,
+  },
+  planFeature: {
+    fontSize: 14,
+    color: '#666',
+    marginBottom: 5,
+  },
+  closeButton: {
+    padding: 15,
+    alignItems: 'center',
+  },
+  closeButtonText: {
+    fontSize: 16,
+    color: '#999',
+  },
+});
