@@ -1,0 +1,529 @@
+import React, { useState, useEffect, useCallback } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  TouchableOpacity,
+  TextInput,
+  RefreshControl,
+  Alert,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Ionicons } from '@expo/vector-icons';
+import { foodAPI, foodLogAPI } from '../../utils/api';
+import AdModal from '../../components/AdModal';
+import adManager from '../../utils/adManager';
+import Modal from 'react-native-modal';
+
+export default function Home() {
+  const [user, setUser] = useState<any>(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [searchResults, setSearchResults] = useState<any[]>([]);
+  const [dailySummary, setDailySummary] = useState<any>(null);
+  const [foodLogs, setFoodLogs] = useState<any[]>([]);
+  const [refreshing, setRefreshing] = useState(false);
+  const [showAdModal, setShowAdModal] = useState(false);
+  const [showAddModal, setShowAddModal] = useState(false);
+  const [selectedFood, setSelectedFood] = useState<any>(null);
+  const [quantity, setQuantity] = useState('1');
+  const [mealType, setMealType] = useState('snack');
+
+  useEffect(() => {
+    loadUserData();
+    checkAndShowAd();
+    
+    // Check for ads periodically
+    const adInterval = setInterval(checkAndShowAd, 60000); // Check every minute
+    
+    return () => clearInterval(adInterval);
+  }, []);
+
+  const loadUserData = async () => {
+    try {
+      const userData = await AsyncStorage.getItem('user');
+      if (userData) {
+        const parsedUser = JSON.parse(userData);
+        setUser(parsedUser);
+        loadDailySummary(parsedUser.id);
+        loadFoodLogs(parsedUser.id);
+      }
+    } catch (error) {
+      console.error('Error loading user data:', error);
+    }
+  };
+
+  const checkAndShowAd = async () => {
+    try {
+      const userData = await AsyncStorage.getItem('user');
+      if (userData) {
+        const parsedUser = JSON.parse(userData);
+        if (adManager.shouldShowAd(parsedUser.subscription_type)) {
+          setShowAdModal(true);
+        }
+      }
+    } catch (error) {
+      console.error('Error checking ad:', error);
+    }
+  };
+
+  const loadDailySummary = async (userId: string) => {
+    try {
+      const summary = await foodLogAPI.getDailySummary(userId);
+      setDailySummary(summary);
+    } catch (error) {
+      console.error('Error loading summary:', error);
+    }
+  };
+
+  const loadFoodLogs = async (userId: string) => {
+    try {
+      const logs = await foodLogAPI.getLogs(userId);
+      setFoodLogs(logs);
+    } catch (error) {
+      console.error('Error loading logs:', error);
+    }
+  };
+
+  const handleSearch = async () => {
+    if (!searchQuery.trim()) {
+      setSearchResults([]);
+      return;
+    }
+
+    try {
+      const results = await foodAPI.searchFoods(searchQuery);
+      setSearchResults(results);
+    } catch (error) {
+      Alert.alert('Error', 'Failed to search foods');
+    }
+  };
+
+  const handleSelectFood = (food: any) => {
+    setSelectedFood(food);
+    setQuantity('1');
+    setMealType('snack');
+    setShowAddModal(true);
+  };
+
+  const handleAddFood = async () => {
+    if (!user || !selectedFood) return;
+
+    try {
+      await foodLogAPI.createLog({
+        user_id: user.id,
+        food_name: selectedFood.name,
+        calories: selectedFood.calories,
+        protein: selectedFood.protein,
+        carbs: selectedFood.carbs,
+        fat: selectedFood.fat,
+        serving_size: selectedFood.serving_size,
+        quantity: parseFloat(quantity) || 1,
+        meal_type: mealType,
+      });
+
+      setShowAddModal(false);
+      setSearchQuery('');
+      setSearchResults([]);
+      loadDailySummary(user.id);
+      loadFoodLogs(user.id);
+      Alert.alert('Success', 'Food added to your log!');
+    } catch (error) {
+      Alert.alert('Error', 'Failed to add food');
+    }
+  };
+
+  const handleDeleteLog = async (logId: string) => {
+    try {
+      await foodLogAPI.deleteLog(logId);
+      loadDailySummary(user.id);
+      loadFoodLogs(user.id);
+    } catch (error) {
+      Alert.alert('Error', 'Failed to delete log');
+    }
+  };
+
+  const onRefresh = useCallback(() => {
+    setRefreshing(true);
+    if (user) {
+      Promise.all([
+        loadDailySummary(user.id),
+        loadFoodLogs(user.id),
+      ]).finally(() => setRefreshing(false));
+    }
+  }, [user]);
+
+  return (
+    <SafeAreaView style={styles.container} edges={['top']}>
+      <ScrollView
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+        }
+      >
+        <View style={styles.header}>
+          <Text style={styles.headerTitle}>Today's Calories</Text>
+          {dailySummary && (
+            <View style={styles.calorieCard}>
+              <Text style={styles.calorieNumber}>{dailySummary.total_calories}</Text>
+              <Text style={styles.calorieLabel}>calories</Text>
+              <View style={styles.macrosContainer}>
+                <View style={styles.macroItem}>
+                  <Text style={styles.macroValue}>{dailySummary.total_protein}g</Text>
+                  <Text style={styles.macroLabel}>Protein</Text>
+                </View>
+                <View style={styles.macroItem}>
+                  <Text style={styles.macroValue}>{dailySummary.total_carbs}g</Text>
+                  <Text style={styles.macroLabel}>Carbs</Text>
+                </View>
+                <View style={styles.macroItem}>
+                  <Text style={styles.macroValue}>{dailySummary.total_fat}g</Text>
+                  <Text style={styles.macroLabel}>Fat</Text>
+                </View>
+              </View>
+            </View>
+          )}
+        </View>
+
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Add Food</Text>
+          <View style={styles.searchContainer}>
+            <Ionicons name="search" size={20} color="#999" style={styles.searchIcon} />
+            <TextInput
+              style={styles.searchInput}
+              placeholder="Search for food..."
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+              onSubmitEditing={handleSearch}
+            />
+            <TouchableOpacity onPress={handleSearch} style={styles.searchButton}>
+              <Text style={styles.searchButtonText}>Search</Text>
+            </TouchableOpacity>
+          </View>
+
+          {searchResults.length > 0 && (
+            <View style={styles.resultsContainer}>
+              {searchResults.map((food, index) => (
+                <TouchableOpacity
+                  key={index}
+                  style={styles.resultItem}
+                  onPress={() => handleSelectFood(food)}
+                >
+                  <View style={styles.resultInfo}>
+                    <Text style={styles.resultName}>{food.name}</Text>
+                    <Text style={styles.resultDetail}>
+                      {food.calories} cal • {food.serving_size}
+                      {food.restaurant && ` • ${food.restaurant}`}
+                    </Text>
+                  </View>
+                  <Ionicons name="add-circle" size={24} color="#4CAF50" />
+                </TouchableOpacity>
+              ))}
+            </View>
+          )}
+        </View>
+
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Today's Log</Text>
+          {foodLogs.length === 0 ? (
+            <Text style={styles.emptyText}>No foods logged today</Text>
+          ) : (
+            foodLogs.map((log, index) => (
+              <View key={index} style={styles.logItem}>
+                <View style={styles.logInfo}>
+                  <Text style={styles.logName}>{log.food_name}</Text>
+                  <Text style={styles.logDetail}>
+                    {(log.calories * log.quantity).toFixed(0)} cal • x{log.quantity} • {log.meal_type}
+                  </Text>
+                </View>
+                <TouchableOpacity onPress={() => handleDeleteLog(log.id)}>
+                  <Ionicons name="trash" size={20} color="#f44336" />
+                </TouchableOpacity>
+              </View>
+            ))
+          )}
+        </View>
+      </ScrollView>
+
+      {/* Add Food Modal */}
+      <Modal
+        isVisible={showAddModal}
+        onBackdropPress={() => setShowAddModal(false)}
+        style={styles.modal}
+      >
+        <View style={styles.modalContent}>
+          <Text style={styles.modalTitle}>Add to Log</Text>
+          {selectedFood && (
+            <>
+              <Text style={styles.modalFoodName}>{selectedFood.name}</Text>
+              <Text style={styles.modalFoodInfo}>
+                {selectedFood.calories} cal • {selectedFood.serving_size}
+              </Text>
+
+              <View style={styles.modalInput}>
+                <Text style={styles.modalLabel}>Quantity:</Text>
+                <TextInput
+                  style={styles.quantityInput}
+                  value={quantity}
+                  onChangeText={setQuantity}
+                  keyboardType="numeric"
+                />
+              </View>
+
+              <View style={styles.modalInput}>
+                <Text style={styles.modalLabel}>Meal Type:</Text>
+                <View style={styles.mealTypeContainer}>
+                  {['breakfast', 'lunch', 'dinner', 'snack'].map((type) => (
+                    <TouchableOpacity
+                      key={type}
+                      style={[
+                        styles.mealTypeButton,
+                        mealType === type && styles.mealTypeButtonActive,
+                      ]}
+                      onPress={() => setMealType(type)}
+                    >
+                      <Text
+                        style={[
+                          styles.mealTypeText,
+                          mealType === type && styles.mealTypeTextActive,
+                        ]}
+                      >
+                        {type}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              </View>
+
+              <TouchableOpacity style={styles.addButton} onPress={handleAddFood}>
+                <Text style={styles.addButtonText}>Add Food</Text>
+              </TouchableOpacity>
+            </>
+          )}
+        </View>
+      </Modal>
+
+      {/* Ad Modal */}
+      <AdModal
+        visible={showAdModal}
+        onClose={() => setShowAdModal(false)}
+        subscriptionType={user?.subscription_type || 'free'}
+      />
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: '#f5f5f5',
+  },
+  header: {
+    backgroundColor: '#4CAF50',
+    padding: 20,
+    paddingBottom: 30,
+  },
+  headerTitle: {
+    fontSize: 24,
+    fontWeight: 'bold',
+    color: '#fff',
+    marginBottom: 15,
+  },
+  calorieCard: {
+    backgroundColor: '#fff',
+    borderRadius: 15,
+    padding: 20,
+    alignItems: 'center',
+  },
+  calorieNumber: {
+    fontSize: 48,
+    fontWeight: 'bold',
+    color: '#4CAF50',
+  },
+  calorieLabel: {
+    fontSize: 16,
+    color: '#666',
+    marginBottom: 20,
+  },
+  macrosContainer: {
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+    width: '100%',
+  },
+  macroItem: {
+    alignItems: 'center',
+  },
+  macroValue: {
+    fontSize: 20,
+    fontWeight: 'bold',
+    color: '#333',
+  },
+  macroLabel: {
+    fontSize: 12,
+    color: '#999',
+    marginTop: 5,
+  },
+  section: {
+    padding: 20,
+  },
+  sectionTitle: {
+    fontSize: 20,
+    fontWeight: 'bold',
+    color: '#333',
+    marginBottom: 15,
+  },
+  searchContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#fff',
+    borderRadius: 10,
+    paddingHorizontal: 15,
+    marginBottom: 15,
+  },
+  searchIcon: {
+    marginRight: 10,
+  },
+  searchInput: {
+    flex: 1,
+    height: 50,
+    fontSize: 16,
+  },
+  searchButton: {
+    backgroundColor: '#4CAF50',
+    paddingHorizontal: 15,
+    paddingVertical: 8,
+    borderRadius: 8,
+  },
+  searchButtonText: {
+    color: '#fff',
+    fontWeight: 'bold',
+  },
+  resultsContainer: {
+    backgroundColor: '#fff',
+    borderRadius: 10,
+    overflow: 'hidden',
+  },
+  resultItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 15,
+    borderBottomWidth: 1,
+    borderBottomColor: '#f0f0f0',
+  },
+  resultInfo: {
+    flex: 1,
+  },
+  resultName: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#333',
+    marginBottom: 5,
+  },
+  resultDetail: {
+    fontSize: 14,
+    color: '#666',
+  },
+  emptyText: {
+    textAlign: 'center',
+    color: '#999',
+    fontSize: 16,
+    marginTop: 20,
+  },
+  logItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#fff',
+    padding: 15,
+    borderRadius: 10,
+    marginBottom: 10,
+  },
+  logInfo: {
+    flex: 1,
+  },
+  logName: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#333',
+    marginBottom: 5,
+  },
+  logDetail: {
+    fontSize: 14,
+    color: '#666',
+  },
+  modal: {
+    justifyContent: 'flex-end',
+    margin: 0,
+  },
+  modalContent: {
+    backgroundColor: '#fff',
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    padding: 30,
+  },
+  modalTitle: {
+    fontSize: 24,
+    fontWeight: 'bold',
+    color: '#333',
+    marginBottom: 20,
+  },
+  modalFoodName: {
+    fontSize: 20,
+    fontWeight: '600',
+    color: '#333',
+    marginBottom: 5,
+  },
+  modalFoodInfo: {
+    fontSize: 16,
+    color: '#666',
+    marginBottom: 20,
+  },
+  modalInput: {
+    marginBottom: 20,
+  },
+  modalLabel: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#333',
+    marginBottom: 10,
+  },
+  quantityInput: {
+    backgroundColor: '#f5f5f5',
+    borderRadius: 10,
+    padding: 15,
+    fontSize: 16,
+  },
+  mealTypeContainer: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+  },
+  mealTypeButton: {
+    backgroundColor: '#f5f5f5',
+    paddingHorizontal: 15,
+    paddingVertical: 10,
+    borderRadius: 8,
+  },
+  mealTypeButtonActive: {
+    backgroundColor: '#4CAF50',
+  },
+  mealTypeText: {
+    color: '#666',
+    textTransform: 'capitalize',
+  },
+  mealTypeTextActive: {
+    color: '#fff',
+    fontWeight: 'bold',
+  },
+  addButton: {
+    backgroundColor: '#4CAF50',
+    padding: 15,
+    borderRadius: 10,
+    alignItems: 'center',
+    marginTop: 10,
+  },
+  addButtonText: {
+    color: '#fff',
+    fontSize: 18,
+    fontWeight: 'bold',
+  },
+});
