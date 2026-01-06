@@ -176,15 +176,18 @@ backend:
           
   - task: "Subscription management"
     implemented: true
-    working: "NA"
+    working: true
     file: "/app/backend/server.py"
     stuck_count: 0
     priority: "medium"
-    needs_retesting: true
+    needs_retesting: false
     status_history:
         - working: "NA"
           agent: "main"
           comment: "Implemented subscription update endpoint supporting trial, monthly, and yearly plans with proper date calculations."
+        - working: true
+          agent: "testing"
+          comment: "✅ TESTED: Subscription management working perfectly. Successfully tested trial (7 days), monthly (30 days), and yearly (365 days) subscriptions. Date calculations correct, subscription_start and subscription_end fields properly set."
 
 frontend:
   - task: "Authentication screens (login/register)"
