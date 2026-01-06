@@ -1,0 +1,563 @@
+import React, { useState, useEffect } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  TouchableOpacity,
+  TextInput,
+  Alert,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Ionicons } from '@expo/vector-icons';
+import axios from 'axios';
+import Modal from 'react-native-modal';
+
+const API_URL = process.env.EXPO_PUBLIC_BACKEND_URL + '/api';
+
+export default function Exercise() {
+  const [user, setUser] = useState<any>(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [searchResults, setSearchResults] = useState<any[]>([]);
+  const [categories, setCategories] = useState<string[]>([]);
+  const [exerciseLogs, setExerciseLogs] = useState<any[]>([]);
+  const [summary, setSummary] = useState<any>(null);
+  const [showAddModal, setShowAddModal] = useState(false);
+  const [selectedExercise, setSelectedExercise] = useState<any>(null);
+  const [duration, setDuration] = useState('30');
+
+  useEffect(() => {
+    loadUser();
+    loadCategories();
+  }, []);
+
+  const loadUser = async () => {
+    try {
+      const userData = await AsyncStorage.getItem('user');
+      if (userData) {
+        const parsedUser = JSON.parse(userData);
+        setUser(parsedUser);
+        loadExerciseLogs(parsedUser.id);
+        loadSummary(parsedUser.id);
+      }
+    } catch (error) {
+      console.error('Error loading user:', error);
+    }
+  };
+
+  const loadCategories = async () => {
+    try {
+      const response = await axios.get(`${API_URL}/exercises/categories`);
+      setCategories(response.data);
+    } catch (error) {
+      console.error('Error loading categories:', error);
+    }
+  };
+
+  const loadExerciseLogs = async (userId: string) => {
+    try {
+      const token = await AsyncStorage.getItem('session_token');
+      const response = await axios.get(`${API_URL}/exercise-logs/${userId}`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      setExerciseLogs(response.data);
+    } catch (error) {
+      console.error('Error loading logs:', error);
+    }
+  };
+
+  const loadSummary = async (userId: string) => {
+    try {
+      const token = await AsyncStorage.getItem('session_token');
+      const response = await axios.get(`${API_URL}/exercise-logs/${userId}/summary`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      setSummary(response.data);
+    } catch (error) {
+      console.error('Error loading summary:', error);
+    }
+  };
+
+  const handleSearch = async () => {
+    if (!searchQuery.trim()) {
+      setSearchResults([]);
+      return;
+    }
+
+    try {
+      const response = await axios.get(`${API_URL}/exercises/search`, {
+        params: { query: searchQuery }
+      });
+      setSearchResults(response.data);
+    } catch (error) {
+      Alert.alert('Error', 'Failed to search exercises');
+    }
+  };
+
+  const handleCategoryPress = async (category: string) => {
+    try {
+      const response = await axios.get(`${API_URL}/exercises/category/${category}`);
+      setSearchResults(response.data);
+    } catch (error) {
+      Alert.alert('Error', 'Failed to load category');
+    }
+  };
+
+  const handleSelectExercise = (exercise: any) => {
+    setSelectedExercise(exercise);
+    setDuration('30');
+    setShowAddModal(true);
+  };
+
+  const handleAddExercise = async () => {
+    if (!user || !selectedExercise) return;
+
+    try {
+      const token = await AsyncStorage.getItem('session_token');
+      await axios.post(
+        `${API_URL}/exercise-logs`,
+        {
+          user_id: user.id,
+          exercise_name: selectedExercise.name,
+          duration_minutes: parseFloat(duration),
+          calories_per_minute: selectedExercise.calories_per_minute,
+          category: selectedExercise.category,
+          intensity: selectedExercise.intensity,
+        },
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+
+      setShowAddModal(false);
+      setSearchQuery('');
+      setSearchResults([]);
+      loadExerciseLogs(user.id);
+      loadSummary(user.id);
+      Alert.alert('Success', 'Exercise logged!');
+    } catch (error) {
+      Alert.alert('Error', 'Failed to add exercise');
+    }
+  };
+
+  const getIntensityColor = (intensity: string) => {
+    switch (intensity) {
+      case 'high': return '#f44336';
+      case 'moderate': return '#FF9800';
+      case 'low': return '#4CAF50';
+      default: return '#999';
+    }
+  };
+
+  return (
+    <SafeAreaView style={styles.container} edges={['top']}>
+      <ScrollView>
+        <View style={styles.header}>
+          <Text style={styles.headerTitle}>Calories Burned</Text>
+          {summary && (
+            <View style={styles.summaryCard}>
+              <View style={styles.calorieRow}>
+                <Ionicons name="flame" size={40} color="#FF5722" />
+                <View style={styles.calorieInfo}>
+                  <Text style={styles.calorieNumber}>{summary.total_calories_burned}</Text>
+                  <Text style={styles.calorieLabel}>calories burned</Text>
+                </View>
+              </View>
+              <View style={styles.statsRow}>
+                <View style={styles.statItem}>
+                  <Text style={styles.statValue}>{summary.total_duration_minutes}</Text>
+                  <Text style={styles.statLabel}>minutes</Text>
+                </View>
+                <View style={styles.statItem}>
+                  <Text style={styles.statValue}>{summary.exercises_count}</Text>
+                  <Text style={styles.statLabel}>exercises</Text>
+                </View>
+              </View>
+            </View>
+          )}
+        </View>
+
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Find Exercise</Text>
+          <View style={styles.searchContainer}>
+            <Ionicons name="search" size={20} color="#999" style={styles.searchIcon} />
+            <TextInput
+              style={styles.searchInput}
+              placeholder="Search exercises..."
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+              onSubmitEditing={handleSearch}
+            />
+            <TouchableOpacity onPress={handleSearch} style={styles.searchButton}>
+              <Text style={styles.searchButtonText}>Search</Text>
+            </TouchableOpacity>
+          </View>
+
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.categoryScroll}>
+            {categories.map((category, index) => (
+              <TouchableOpacity
+                key={index}
+                style={styles.categoryChip}
+                onPress={() => handleCategoryPress(category)}
+              >
+                <Text style={styles.categoryText}>{category}</Text>
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
+
+          {searchResults.length > 0 && (
+            <View style={styles.resultsContainer}>
+              {searchResults.map((exercise, index) => (
+                <TouchableOpacity
+                  key={index}
+                  style={styles.resultItem}
+                  onPress={() => handleSelectExercise(exercise)}
+                >
+                  <View style={styles.resultInfo}>
+                    <Text style={styles.resultName}>{exercise.name}</Text>
+                    <View style={styles.resultDetails}>
+                      <View
+                        style={[
+                          styles.intensityBadge,
+                          { backgroundColor: getIntensityColor(exercise.intensity) },
+                        ]}
+                      >
+                        <Text style={styles.intensityText}>{exercise.intensity}</Text>
+                      </View>
+                      <Text style={styles.resultCalories}>
+                        {exercise.calories_per_minute} cal/min
+                      </Text>
+                    </View>
+                  </View>
+                  <Ionicons name="add-circle" size={28} color="#2196F3" />
+                </TouchableOpacity>
+              ))}
+            </View>
+          )}
+        </View>
+
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Today's Activity</Text>
+          {exerciseLogs.length === 0 ? (
+            <Text style={styles.emptyText}>No exercises logged today</Text>
+          ) : (
+            exerciseLogs.map((log, index) => (
+              <View key={index} style={styles.logItem}>
+                <View style={styles.logIcon}>
+                  <Ionicons name="fitness" size={24} color="#2196F3" />
+                </View>
+                <View style={styles.logInfo}>
+                  <Text style={styles.logName}>{log.exercise_name}</Text>
+                  <Text style={styles.logDetail}>
+                    {log.duration_minutes} min • {log.calories_burned.toFixed(0)} cal burned
+                  </Text>
+                </View>
+              </View>
+            ))
+          )}
+        </View>
+      </ScrollView>
+
+      <Modal
+        isVisible={showAddModal}
+        onBackdropPress={() => setShowAddModal(false)}
+        style={styles.modal}
+      >
+        <View style={styles.modalContent}>
+          <Text style={styles.modalTitle}>Log Exercise</Text>
+          {selectedExercise && (
+            <>
+              <Text style={styles.modalExerciseName}>{selectedExercise.name}</Text>
+              <Text style={styles.modalExerciseInfo}>
+                {selectedExercise.calories_per_minute} calories/minute • {selectedExercise.intensity}
+              </Text>
+
+              <View style={styles.modalInput}>
+                <Text style={styles.modalLabel}>Duration (minutes):</Text>
+                <TextInput
+                  style={styles.durationInput}
+                  value={duration}
+                  onChangeText={setDuration}
+                  keyboardType="numeric"
+                  placeholder="30"
+                />
+              </View>
+
+              <View style={styles.caloriePreview}>
+                <Text style={styles.previewLabel}>Calories to burn:</Text>
+                <Text style={styles.previewValue}>
+                  {(parseFloat(duration || '0') * selectedExercise.calories_per_minute).toFixed(0)}
+                </Text>
+              </View>
+
+              <TouchableOpacity style={styles.addButton} onPress={handleAddExercise}>
+                <Text style={styles.addButtonText}>Log Exercise</Text>
+              </TouchableOpacity>
+            </>
+          )}
+        </View>
+      </Modal>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: '#f5f5f5',
+  },
+  header: {
+    backgroundColor: '#2196F3',
+    padding: 20,
+    paddingBottom: 30,
+  },
+  headerTitle: {
+    fontSize: 24,
+    fontWeight: 'bold',
+    color: '#fff',
+    marginBottom: 15,
+  },
+  summaryCard: {
+    backgroundColor: '#fff',
+    borderRadius: 15,
+    padding: 20,
+  },
+  calorieRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 15,
+  },
+  calorieInfo: {
+    marginLeft: 15,
+  },
+  calorieNumber: {
+    fontSize: 36,
+    fontWeight: 'bold',
+    color: '#FF5722',
+  },
+  calorieLabel: {
+    fontSize: 14,
+    color: '#666',
+  },
+  statsRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+    paddingTop: 15,
+    borderTopWidth: 1,
+    borderTopColor: '#f0f0f0',
+  },
+  statItem: {
+    alignItems: 'center',
+  },
+  statValue: {
+    fontSize: 20,
+    fontWeight: 'bold',
+    color: '#333',
+  },
+  statLabel: {
+    fontSize: 12,
+    color: '#999',
+    marginTop: 5,
+  },
+  section: {
+    padding: 20,
+  },
+  sectionTitle: {
+    fontSize: 20,
+    fontWeight: 'bold',
+    color: '#333',
+    marginBottom: 15,
+  },
+  searchContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#fff',
+    borderRadius: 10,
+    paddingHorizontal: 15,
+    marginBottom: 15,
+  },
+  searchIcon: {
+    marginRight: 10,
+  },
+  searchInput: {
+    flex: 1,
+    height: 50,
+    fontSize: 16,
+  },
+  searchButton: {
+    backgroundColor: '#2196F3',
+    paddingHorizontal: 15,
+    paddingVertical: 8,
+    borderRadius: 8,
+  },
+  searchButtonText: {
+    color: '#fff',
+    fontWeight: 'bold',
+  },
+  categoryScroll: {
+    marginBottom: 15,
+  },
+  categoryChip: {
+    backgroundColor: '#fff',
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 20,
+    marginRight: 10,
+    borderWidth: 1,
+    borderColor: '#2196F3',
+  },
+  categoryText: {
+    color: '#2196F3',
+    fontWeight: '600',
+    textTransform: 'capitalize',
+  },
+  resultsContainer: {
+    backgroundColor: '#fff',
+    borderRadius: 10,
+    overflow: 'hidden',
+  },
+  resultItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 15,
+    borderBottomWidth: 1,
+    borderBottomColor: '#f0f0f0',
+  },
+  resultInfo: {
+    flex: 1,
+  },
+  resultName: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#333',
+    marginBottom: 5,
+  },
+  resultDetails: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  intensityBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 12,
+    marginRight: 10,
+  },
+  intensityText: {
+    color: '#fff',
+    fontSize: 11,
+    fontWeight: 'bold',
+    textTransform: 'uppercase',
+  },
+  resultCalories: {
+    fontSize: 14,
+    color: '#666',
+  },
+  emptyText: {
+    textAlign: 'center',
+    color: '#999',
+    fontSize: 16,
+    marginTop: 20,
+  },
+  logItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#fff',
+    padding: 15,
+    borderRadius: 10,
+    marginBottom: 10,
+  },
+  logIcon: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: '#E3F2FD',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 15,
+  },
+  logInfo: {
+    flex: 1,
+  },
+  logName: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#333',
+    marginBottom: 5,
+  },
+  logDetail: {
+    fontSize: 14,
+    color: '#666',
+  },
+  modal: {
+    justifyContent: 'flex-end',
+    margin: 0,
+  },
+  modalContent: {
+    backgroundColor: '#fff',
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    padding: 30,
+  },
+  modalTitle: {
+    fontSize: 24,
+    fontWeight: 'bold',
+    color: '#333',
+    marginBottom: 20,
+  },
+  modalExerciseName: {
+    fontSize: 20,
+    fontWeight: '600',
+    color: '#333',
+    marginBottom: 5,
+  },
+  modalExerciseInfo: {
+    fontSize: 16,
+    color: '#666',
+    marginBottom: 20,
+  },
+  modalInput: {
+    marginBottom: 20,
+  },
+  modalLabel: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#333',
+    marginBottom: 10,
+  },
+  durationInput: {
+    backgroundColor: '#f5f5f5',
+    borderRadius: 10,
+    padding: 15,
+    fontSize: 18,
+    fontWeight: 'bold',
+  },
+  caloriePreview: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    backgroundColor: '#FFF3E0',
+    padding: 15,
+    borderRadius: 10,
+    marginBottom: 20,
+  },
+  previewLabel: {
+    fontSize: 16,
+    color: '#F57C00',
+    fontWeight: '600',
+  },
+  previewValue: {
+    fontSize: 24,
+    fontWeight: 'bold',
+    color: '#FF5722',
+  },
+  addButton: {
+    backgroundColor: '#2196F3',
+    padding: 15,
+    borderRadius: 10,
+    alignItems: 'center',
+  },
+  addButtonText: {
+    color: '#fff',
+    fontSize: 18,
+    fontWeight: 'bold',
+  },
+});
