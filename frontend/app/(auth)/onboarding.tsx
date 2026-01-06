@@ -53,15 +53,12 @@ export default function Onboarding() {
 
   const handleNext = () => {
     if (currentIndex < onboardingData.length - 1) {
-      setCurrentIndex(currentIndex + 1);
-    } else {
-      router.replace('/(auth)/login');
-    }
-  };
-
-  const handleSkip = () => {
-    router.replace('/(auth)/login');
-  };
+      setCurrentIndex(currentIndex + 1);\n    } else {
+      // Mark onboarding as seen
+      AsyncStorage.setItem('has_seen_onboarding', 'true');\n      router.replace('/(auth)/login');\n    }
+  };\n\n  const handleSkip = () => {
+    // Mark onboarding as seen
+    AsyncStorage.setItem('has_seen_onboarding', 'true');\n    router.replace('/(auth)/login');\n  };
 
   return (
     <View style={styles.container}>
