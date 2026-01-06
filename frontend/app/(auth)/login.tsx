@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -10,11 +10,13 @@ import {
   KeyboardAvoidingView,
   Platform,
   ScrollView,
+  Switch,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as WebBrowser from 'expo-web-browser';
 import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import axios from 'axios';
 
 const API_URL = process.env.EXPO_PUBLIC_BACKEND_URL + '/api';
@@ -25,8 +27,27 @@ export default function Login() {
   const router = useRouter();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [rememberMe, setRememberMe] = useState(false);
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+
+  useEffect(() => {
+    loadSavedCredentials();
+  }, []);
+
+  const loadSavedCredentials = async () => {
+    try {
+      const savedEmail = await AsyncStorage.getItem('saved_email');
+      const savedRemember = await AsyncStorage.getItem('remember_me');
+      if (savedEmail && savedRemember === 'true') {
+        setEmail(savedEmail);
+        setRememberMe(true);
+      }
+    } catch (error) {
+      console.error('Error loading saved credentials:', error);
+    }
+  };
 
   const handleEmailLogin = async () => {
     if (!email || !password) {
@@ -36,7 +57,6 @@ export default function Login() {
 
     setLoading(true);
     try {
-      // For backward compatibility with existing email/password users
       const response = await axios.post(`${API_URL}/auth/login`, {
         email,
         password,
@@ -44,7 +64,16 @@ export default function Login() {
 
       const userData = response.data;
       await AsyncStorage.setItem('user', JSON.stringify(userData));
-      await AsyncStorage.setItem('session_token', userData.id); // Using user ID as token for email auth
+      await AsyncStorage.setItem('session_token', userData.id);
+      
+      // Save credentials if remember me is checked
+      if (rememberMe) {
+        await AsyncStorage.setItem('saved_email', email);
+        await AsyncStorage.setItem('remember_me', 'true');
+      } else {
+        await AsyncStorage.removeItem('saved_email');
+        await AsyncStorage.removeItem('remember_me');
+      }
       
       router.replace('/(tabs)/home');
     } catch (error: any) {
@@ -57,8 +86,11 @@ export default function Login() {
   const handleGoogleSignIn = async () => {
     setGoogleLoading(true);
     try {
-      const authUrl = 'https://demobackend.emergentagent.com/auth/v1/env/oauth?provider=google';
-      const result = await WebBrowser.openAuthSessionAsync(authUrl, 'exp://localhost:3000');
+      // Use correct redirect URL for Emergent platform
+      const redirectUrl = 'https://app.emergent.sh';
+      const authUrl = `https://demobackend.emergentagent.com/auth/v1/env/oauth?provider=google&redirect_uri=${encodeURIComponent(redirectUrl)}`;
+      
+      const result = await WebBrowser.openAuthSessionAsync(authUrl, redirectUrl);
 
       if (result.type === 'success' && result.url) {
         const url = new URL(result.url);
@@ -75,126 +107,167 @@ export default function Login() {
 
           router.replace('/(tabs)/home');
         } else {
-          Alert.alert('Error', 'Authentication failed');
+          Alert.alert('Error', 'Authentication failed. Please try again.');
         }
       }
     } catch (error: any) {
       console.error('Google sign-in error:', error);
-      Alert.alert('Error', error.response?.data?.detail || 'Failed to sign in with Google');
+      Alert.alert('Error', 'Failed to sign in with Google. Please try email/password.');
     } finally {
       setGoogleLoading(false);
     }
   };
 
   return (
-    <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      style={styles.container}
+    <LinearGradient
+      colors={['#1976D2', '#2196F3', '#64B5F6']}
+      style={styles.gradient}
     >
-      <ScrollView
-        contentContainerStyle={styles.scrollContent}
-        keyboardShouldPersistTaps="handled"
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        style={styles.container}
       >
-        {/* Leaf Logo & Branding */}
-        <View style={styles.header}>
-          <View style={styles.logoContainer}>
-            <View style={styles.leafCircle}>
-              <Ionicons name="leaf" size={70} color="#2196F3" />
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
+          {/* Leaf Logo & Branding */}
+          <View style={styles.header}>
+            <View style={styles.logoContainer}>
+              <View style={styles.leafCircle}>
+                <Ionicons name="leaf" size={70} color="#fff" />
+              </View>
+            </View>
+            <Text style={styles.brandTitle}>Lyfe</Text>
+            <Text style={styles.brandSubtitle}>Welcome Back</Text>
+          </View>
+
+          <View style={styles.formContainer}>
+            {/* Google Sign In Button */}
+            <TouchableOpacity
+              style={styles.googleButton}
+              onPress={handleGoogleSignIn}
+              disabled={googleLoading || loading}
+            >
+              {googleLoading ? (
+                <ActivityIndicator color="#2196F3" />
+              ) : (
+                <>
+                  <Ionicons name="logo-google" size={22} color="#2196F3" style={styles.googleIcon} />
+                  <Text style={styles.googleButtonText}>Continue with Google</Text>
+                </>
+              )}
+            </TouchableOpacity>
+
+            {/* Divider */}
+            <View style={styles.divider}>
+              <View style={styles.dividerLine} />
+              <Text style={styles.dividerText}>OR</Text>
+              <View style={styles.dividerLine} />
+            </View>
+
+            {/* Email Input */}
+            <View style={styles.inputWrapper}>
+              <View style={styles.inputContainer}>
+                <Ionicons name="mail" size={20} color="#2196F3" style={styles.inputIcon} />
+                <TextInput
+                  style={styles.input}
+                  placeholder="Email address"
+                  placeholderTextColor="rgba(33, 150, 243, 0.5)"
+                  value={email}
+                  onChangeText={setEmail}
+                  keyboardType="email-address"
+                  autoCapitalize="none"
+                  editable={!loading && !googleLoading}
+                />
+              </View>
+            </View>
+
+            {/* Password Input */}
+            <View style={styles.inputWrapper}>
+              <View style={styles.inputContainer}>
+                <Ionicons name="lock-closed" size={20} color="#2196F3" style={styles.inputIcon} />
+                <TextInput
+                  style={styles.input}
+                  placeholder="Password"
+                  placeholderTextColor="rgba(33, 150, 243, 0.5)"
+                  value={password}
+                  onChangeText={setPassword}
+                  secureTextEntry={!showPassword}
+                  editable={!loading && !googleLoading}
+                />
+                <TouchableOpacity onPress={() => setShowPassword(!showPassword)}>
+                  <Ionicons 
+                    name={showPassword ? "eye-off" : "eye"} 
+                    size={20} 
+                    color="#2196F3" 
+                  />
+                </TouchableOpacity>
+              </View>
+            </View>
+
+            {/* Remember Me & Forgot Password */}
+            <View style={styles.optionsRow}>
+              <View style={styles.rememberMeContainer}>
+                <Switch
+                  value={rememberMe}
+                  onValueChange={setRememberMe}
+                  trackColor={{ false: '#ccc', true: '#4CAF50' }}
+                  thumbColor={rememberMe ? '#fff' : '#f4f3f4'}
+                />
+                <Text style={styles.rememberMeText}>Remember me</Text>
+              </View>
+              <TouchableOpacity onPress={() => router.push('/(auth)/forgot-password')}>
+                <Text style={styles.forgotPasswordText}>Forgot?</Text>
+              </TouchableOpacity>
+            </View>
+
+            {/* Login Button */}
+            <TouchableOpacity
+              style={[styles.loginButton, (loading || googleLoading) && styles.buttonDisabled]}
+              onPress={handleEmailLogin}
+              disabled={loading || googleLoading}
+            >
+              {loading ? (
+                <ActivityIndicator color="#2196F3" />
+              ) : (
+                <>
+                  <Text style={styles.loginButtonText}>Sign In</Text>
+                  <Ionicons name="arrow-forward" size={20} color="#2196F3" style={styles.arrow} />
+                </>
+              )}
+            </TouchableOpacity>
+
+            {/* Sign Up Link */}
+            <View style={styles.signupContainer}>
+              <Text style={styles.signupText}>Don't have an account? </Text>
+              <TouchableOpacity onPress={() => router.push('/(auth)/register')} disabled={loading || googleLoading}>
+                <Text style={styles.signupLink}>Sign Up</Text>
+              </TouchableOpacity>
             </View>
           </View>
-          <Text style={styles.brandTitle}>Lyfe</Text>
-          <Text style={styles.brandSubtitle}>Calorie Counter</Text>
-          <Text style={styles.tagline}>Welcome back! Sign in to continue</Text>
-        </View>
-
-        <View style={styles.formContainer}>
-          {/* Google Sign In Button */}
-          <TouchableOpacity
-            style={styles.googleButton}
-            onPress={handleGoogleSignIn}
-            disabled={googleLoading || loading}
-          >
-            {googleLoading ? (
-              <ActivityIndicator color="#fff" />
-            ) : (
-              <>
-                <Ionicons name="logo-google" size={22} color="#fff" style={styles.googleIcon} />
-                <Text style={styles.googleButtonText}>Continue with Google</Text>
-              </>
-            )}
-          </TouchableOpacity>
-
-          {/* Divider */}
-          <View style={styles.divider}>
-            <View style={styles.dividerLine} />
-            <Text style={styles.dividerText}>OR</Text>
-            <View style={styles.dividerLine} />
-          </View>
-
-          {/* Email/Password Form */}
-          <View style={styles.inputContainer}>
-            <Ionicons name="mail-outline" size={20} color="#666" style={styles.inputIcon} />
-            <TextInput
-              style={styles.input}
-              placeholder="Email address"
-              value={email}
-              onChangeText={setEmail}
-              keyboardType="email-address"
-              autoCapitalize="none"
-              editable={!loading && !googleLoading}
-            />
-          </View>
-
-          <View style={styles.inputContainer}>
-            <Ionicons name="lock-closed-outline" size={20} color="#666" style={styles.inputIcon} />
-            <TextInput
-              style={styles.input}
-              placeholder="Password"
-              value={password}
-              onChangeText={setPassword}
-              secureTextEntry
-              editable={!loading && !googleLoading}
-            />
-          </View>
-
-          <TouchableOpacity
-            style={[styles.loginButton, (loading || googleLoading) && styles.buttonDisabled]}
-            onPress={handleEmailLogin}
-            disabled={loading || googleLoading}
-          >
-            {loading ? (
-              <ActivityIndicator color="#fff" />
-            ) : (
-              <Text style={styles.loginButtonText}>Sign In</Text>
-            )}
-          </TouchableOpacity>
-
-          {/* Sign Up Link */}
-          <View style={styles.signupContainer}>
-            <Text style={styles.signupText}>Don't have an account? </Text>
-            <TouchableOpacity onPress={() => router.push('/(auth)/register')} disabled={loading || googleLoading}>
-              <Text style={styles.signupLink}>Sign Up</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </ScrollView>
-    </KeyboardAvoidingView>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </LinearGradient>
   );
 }
 
 const styles = StyleSheet.create({
+  gradient: {
+    flex: 1,
+  },
   container: {
     flex: 1,
-    backgroundColor: '#fff',
   },
   scrollContent: {
     flexGrow: 1,
-    padding: 20,
+    padding: 24,
+    paddingTop: 60,
   },
   header: {
     alignItems: 'center',
-    marginTop: 40,
-    marginBottom: 40,
+    marginBottom: 50,
   },
   logoContainer: {
     marginBottom: 20,
@@ -203,31 +276,24 @@ const styles = StyleSheet.create({
     width: 120,
     height: 120,
     borderRadius: 60,
-    backgroundColor: '#E3F2FD',
+    backgroundColor: 'rgba(255,255,255,0.15)',
     justifyContent: 'center',
     alignItems: 'center',
-    shadowColor: '#2196F3',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.2,
-    shadowRadius: 8,
-    elevation: 5,
+    borderWidth: 3,
+    borderColor: 'rgba(255,255,255,0.3)',
   },
   brandTitle: {
-    fontSize: 42,
+    fontSize: 48,
     fontWeight: 'bold',
-    color: '#2196F3',
-    letterSpacing: 2,
-    marginBottom: 5,
+    color: '#fff',
+    letterSpacing: 3,
+    marginBottom: 8,
   },
   brandSubtitle: {
     fontSize: 18,
-    fontWeight: '600',
-    color: '#333',
-    marginBottom: 8,
-  },
-  tagline: {
-    fontSize: 14,
-    color: '#666',
+    color: '#fff',
+    opacity: 0.9,
+    fontWeight: '300',
   },
   formContainer: {
     width: '100%',
@@ -236,92 +302,127 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#2196F3',
-    paddingVertical: 15,
-    borderRadius: 12,
-    shadowColor: '#2196F3',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.3,
-    shadowRadius: 6,
-    elevation: 4,
-    marginBottom: 25,
+    backgroundColor: '#fff',
+    paddingVertical: 16,
+    borderRadius: 16,
+    marginBottom: 24,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.2,
+    shadowRadius: 8,
+    elevation: 5,
   },
   googleIcon: {
-    marginRight: 10,
+    marginRight: 12,
   },
   googleButtonText: {
-    color: '#fff',
+    color: '#2196F3',
     fontSize: 16,
     fontWeight: 'bold',
   },
   divider: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginVertical: 25,
+    marginVertical: 24,
   },
   dividerLine: {
     flex: 1,
     height: 1,
-    backgroundColor: '#e0e0e0',
+    backgroundColor: 'rgba(255,255,255,0.3)',
   },
   dividerText: {
-    marginHorizontal: 15,
+    marginHorizontal: 16,
     fontSize: 14,
-    color: '#999',
+    color: '#fff',
     fontWeight: '600',
+    opacity: 0.8,
+  },
+  inputWrapper: {
+    marginBottom: 16,
   },
   inputContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#f5f5f5',
-    borderRadius: 12,
-    marginBottom: 15,
-    paddingHorizontal: 15,
-    borderWidth: 1,
-    borderColor: '#e0e0e0',
+    backgroundColor: '#fff',
+    borderRadius: 16,
+    paddingHorizontal: 16,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
   },
   inputIcon: {
-    marginRight: 10,
+    marginRight: 12,
   },
   input: {
     flex: 1,
-    height: 52,
+    height: 56,
     fontSize: 16,
     color: '#333',
   },
-  loginButton: {
-    backgroundColor: '#2196F3',
-    paddingVertical: 15,
-    borderRadius: 12,
+  optionsRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
     alignItems: 'center',
-    marginTop: 10,
-    shadowColor: '#2196F3',
-    shadowOffset: { width: 0, height: 3 },
+    marginBottom: 24,
+  },
+  rememberMeContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  rememberMeText: {
+    marginLeft: 8,
+    fontSize: 14,
+    color: '#fff',
+    fontWeight: '500',
+  },
+  forgotPasswordText: {
+    fontSize: 14,
+    color: '#fff',
+    fontWeight: '600',
+    textDecorationLine: 'underline',
+  },
+  loginButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#fff',
+    paddingVertical: 16,
+    borderRadius: 16,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.3,
-    shadowRadius: 6,
-    elevation: 4,
+    shadowRadius: 8,
+    elevation: 5,
   },
   buttonDisabled: {
     opacity: 0.6,
   },
   loginButtonText: {
-    color: '#fff',
-    fontSize: 16,
+    color: '#2196F3',
+    fontSize: 18,
     fontWeight: 'bold',
+    marginRight: 8,
+  },
+  arrow: {
+    marginLeft: 4,
   },
   signupContainer: {
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
-    marginTop: 25,
+    marginTop: 24,
   },
   signupText: {
     fontSize: 15,
-    color: '#666',
+    color: '#fff',
+    opacity: 0.9,
   },
   signupLink: {
     fontSize: 15,
-    color: '#2196F3',
+    color: '#fff',
     fontWeight: 'bold',
+    textDecorationLine: 'underline',
   },
 });
