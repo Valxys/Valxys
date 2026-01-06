@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "Calorie Counter by Foodi",
-    "slug": "calorie-counter-foodi",
+    "name": "Lyfe: Calorie Counter",
+    "slug": "lyfe-calorie-counter",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
