@@ -277,7 +277,7 @@ async def get_daily_summary(user_id: str, date: Optional[str] = None):
     if not date:
         date = datetime.utcnow().strftime("%Y-%m-%d")
     
-    logs = await db.food_logs.find({"user_id": user_id, "date": date}).to_list(1000)
+    logs = await db.food_logs.find({"user_id": user_id, "date": date}, {"_id": 0}).to_list(1000)
     
     total_calories = sum(log["calories"] * log.get("quantity", 1) for log in logs)
     total_protein = sum(log.get("protein", 0) * log.get("quantity", 1) for log in logs)
