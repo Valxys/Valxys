@@ -425,7 +425,7 @@ Be accurate and comprehensive. If uncertain, indicate lower confidence."""
 
 @api_router.get("/")
 async def root():
-    return {"message": "Calorie Counter by Foodi API", "version": "2.0"}
+    return {"message": "Lyfe: Calorie Counter API", "version": "3.0", "tagline": "Your personal health companion"}
 
 # Emergent Auth Routes
 @api_router.post("/auth/session")
