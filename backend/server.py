@@ -269,7 +269,7 @@ async def get_food_logs(user_id: str, date: Optional[str] = None):
     else:
         query["date"] = datetime.utcnow().strftime("%Y-%m-%d")
     
-    logs = await db.food_logs.find(query).sort("logged_at", -1).to_list(1000)
+    logs = await db.food_logs.find(query, {"_id": 0}).sort("logged_at", -1).to_list(1000)
     return logs
 
 @api_router.get("/food-logs/{user_id}/summary")
