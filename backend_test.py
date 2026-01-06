@@ -61,10 +61,12 @@ class CalorieTrackerTester:
         print("\n=== TESTING AUTHENTICATION APIs ===")
         
         # Test 1: Register new user with valid data
+        import time
+        unique_email = f"user{int(time.time())}@example.com"
         register_data = {
-            "email": "sarah.johnson@example.com",
+            "email": unique_email,
             "password": "SecurePass123!",
-            "name": "Sarah Johnson"
+            "name": "Test User"
         }
         
         try:
