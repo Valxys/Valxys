@@ -116,7 +116,7 @@ class CalorieTrackerTester:
         
         # Test 4: Login with invalid credentials (should fail)
         invalid_login = {
-            "email": "sarah.johnson@example.com",
+            "email": unique_email,
             "password": "WrongPassword"
         }
         
