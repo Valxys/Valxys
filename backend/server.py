@@ -610,8 +610,19 @@ async def login_with_email(credentials: UserLogin):
     if user.get("password_hash") != password_hash:
         raise HTTPException(status_code=401, detail="Invalid credentials")
     
-    # Return user without password hash
-    return_user = {k: v for k, v in user.items() if k != "password_hash"}
+    # Return user without password hash and with serializable datetime
+    return_user = {
+        "user_id": user["user_id"],
+        "id": user.get("id", user["user_id"]),
+        "email": user["email"],
+        "name": user["name"],
+        "subscription_type": user.get("subscription_type", "free"),
+        "subscription_start": user.get("subscription_start"),
+        "subscription_end": user.get("subscription_end"),
+        "daily_food_limit": user.get("daily_food_limit", 10),
+        "calorie_goal": user.get("calorie_goal", 2000),
+        "created_at": user["created_at"].isoformat() if user.get("created_at") else None
+    }
     return return_user
 
 @api_router.get("/auth/me")
