@@ -598,6 +598,13 @@ async def get_daily_summary(user_id: str, date: Optional[str] = None, current_us
     total_carbs = sum(log.get("carbs", 0) * log.get("quantity", 1) for log in logs)
     total_fat = sum(log.get("fat", 0) * log.get("quantity", 1) for log in logs)
     
+    # Get exercise data
+    exercise_logs = await db.exercise_logs.find({"user_id": user_id, "date": date}, {"_id": 0}).to_list(1000)
+    total_calories_burned = sum(log["calories_burned"] for log in exercise_logs)
+    
+    # Calculate net calories
+    net_calories = total_calories - total_calories_burned
+    
     return {
         "date": date,
         "total_calories": round(total_calories, 1),
@@ -606,7 +613,10 @@ async def get_daily_summary(user_id: str, date: Optional[str] = None, current_us
         "total_fat": round(total_fat, 1),
         "meals_count": len(logs),
         "calorie_goal": current_user.calorie_goal,
-        "remaining_calories": max(0, current_user.calorie_goal - total_calories)
+        "remaining_calories": max(0, current_user.calorie_goal - total_calories),
+        "calories_burned": round(total_calories_burned, 1),
+        "net_calories": round(net_calories, 1),
+        "exercises_count": len(exercise_logs)
     }
 
 @api_router.get("/food-logs/{user_id}/history")
