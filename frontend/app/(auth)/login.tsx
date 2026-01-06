@@ -46,7 +46,7 @@ export default function Login() {
     >
       <ScrollView contentContainerStyle={styles.scrollContent}>
         <View style={styles.header}>
-          <Ionicons name="nutrition" size={80} color="#4CAF50" />
+          <Ionicons name="nutrition" size={80} color="#2196F3" />
           <Text style={styles.title}>CalorieTracker</Text>
           <Text style={styles.subtitle}>Track your nutrition journey</Text>
         </View>
@@ -142,7 +142,7 @@ const styles = StyleSheet.create({
     fontSize: 16,
   },
   button: {
-    backgroundColor: '#4CAF50',
+    backgroundColor: '#2196F3',
     padding: 15,
     borderRadius: 10,
     alignItems: 'center',
@@ -161,7 +161,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   linkText: {
-    color: '#4CAF50',
+    color: '#2196F3',
     fontSize: 16,
   },
 });

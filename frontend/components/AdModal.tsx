@@ -125,7 +125,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   closeButton: {
-    backgroundColor: '#4CAF50',
+    backgroundColor: '#2196F3',
     paddingHorizontal: 30,
     paddingVertical: 15,
     borderRadius: 10,

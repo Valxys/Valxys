@@ -216,7 +216,7 @@ export default function Home() {
                       {food.restaurant && ` • ${food.restaurant}`}
                     </Text>
                   </View>
-                  <Ionicons name="add-circle" size={24} color="#4CAF50" />
+                  <Ionicons name="add-circle" size={24} color="#2196F3" />
                 </TouchableOpacity>
               ))}
             </View>
@@ -319,7 +319,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#f5f5f5',
   },
   header: {
-    backgroundColor: '#4CAF50',
+    backgroundColor: '#2196F3',
     padding: 20,
     paddingBottom: 30,
   },
@@ -338,7 +338,7 @@ const styles = StyleSheet.create({
   calorieNumber: {
     fontSize: 48,
     fontWeight: 'bold',
-    color: '#4CAF50',
+    color: '#2196F3',
   },
   calorieLabel: {
     fontSize: 16,
@@ -389,7 +389,7 @@ const styles = StyleSheet.create({
     fontSize: 16,
   },
   searchButton: {
-    backgroundColor: '#4CAF50',
+    backgroundColor: '#2196F3',
     paddingHorizontal: 15,
     paddingVertical: 8,
     borderRadius: 8,
@@ -504,7 +504,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   mealTypeButtonActive: {
-    backgroundColor: '#4CAF50',
+    backgroundColor: '#2196F3',
   },
   mealTypeText: {
     color: '#666',
@@ -515,7 +515,7 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
   },
   addButton: {
-    backgroundColor: '#4CAF50',
+    backgroundColor: '#2196F3',
     padding: 15,
     borderRadius: 10,
     alignItems: 'center',

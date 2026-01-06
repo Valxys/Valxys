@@ -96,7 +96,7 @@ export default function Profile() {
         return '#FF9800';
       case 'monthly':
       case 'yearly':
-        return '#4CAF50';
+        return '#2196F3';
       default:
         return '#999';
     }
@@ -143,7 +143,7 @@ export default function Profile() {
 
             {(user?.subscription_type === 'monthly' || user?.subscription_type === 'yearly') && (
               <View style={styles.premiumBadge}>
-                <Ionicons name="checkmark-circle" size={20} color="#4CAF50" />
+                <Ionicons name="checkmark-circle" size={20} color="#2196F3" />
                 <Text style={styles.premiumText}>No Ads - Premium Member</Text>
               </View>
             )}
@@ -208,7 +208,7 @@ export default function Profile() {
           >
             <View style={styles.planHeader}>
               <Text style={styles.planName}>Monthly Plan</Text>
-              <Ionicons name="calendar" size={24} color="#4CAF50" />
+              <Ionicons name="calendar" size={24} color="#2196F3" />
             </View>
             <Text style={styles.planPrice}>$9.99/month</Text>
             <Text style={styles.planFeature}>• No ads</Text>
@@ -225,7 +225,7 @@ export default function Profile() {
             </View>
             <View style={styles.planHeader}>
               <Text style={styles.planName}>Yearly Plan</Text>
-              <Ionicons name="diamond" size={24} color="#4CAF50" />
+              <Ionicons name="diamond" size={24} color="#2196F3" />
             </View>
             <View style={styles.priceRow}>
               <Text style={styles.planPrice}>$79.99/year</Text>
@@ -254,7 +254,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#f5f5f5',
   },
   header: {
-    backgroundColor: '#4CAF50',
+    backgroundColor: '#2196F3',
     padding: 30,
     alignItems: 'center',
   },
@@ -308,7 +308,7 @@ const styles = StyleSheet.create({
     marginBottom: 15,
   },
   upgradeButton: {
-    backgroundColor: '#4CAF50',
+    backgroundColor: '#2196F3',
     padding: 15,
     borderRadius: 10,
     alignItems: 'center',
@@ -327,7 +327,7 @@ const styles = StyleSheet.create({
   },
   premiumText: {
     fontSize: 16,
-    color: '#4CAF50',
+    color: '#2196F3',
     fontWeight: '600',
     marginLeft: 10,
   },
@@ -372,7 +372,7 @@ const styles = StyleSheet.create({
     borderColor: '#e0e0e0',
   },
   popularPlan: {
-    borderColor: '#4CAF50',
+    borderColor: '#2196F3',
     backgroundColor: '#E8F5E9',
   },
   savingsBadge: {
@@ -408,7 +408,7 @@ const styles = StyleSheet.create({
   planPrice: {
     fontSize: 24,
     fontWeight: 'bold',
-    color: '#4CAF50',
+    color: '#2196F3',
     marginBottom: 10,
   },
   strikePrice: {

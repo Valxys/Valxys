@@ -148,7 +148,7 @@ export default function Scanner() {
         style={styles.modal}
       >
         <View style={styles.modalContent}>
-          <Ionicons name="checkmark-circle" size={60} color="#4CAF50" />
+          <Ionicons name="checkmark-circle" size={60} color="#2196F3" />
           <Text style={styles.modalTitle}>Food Found!</Text>
           {scannedFood && (
             <>
@@ -191,7 +191,7 @@ const styles = StyleSheet.create({
   },
   header: {
     padding: 20,
-    backgroundColor: '#4CAF50',
+    backgroundColor: '#2196F3',
   },
   headerTitle: {
     fontSize: 24,
@@ -224,7 +224,7 @@ const styles = StyleSheet.create({
     width: width * 0.7,
     height: width * 0.5,
     borderWidth: 3,
-    borderColor: '#4CAF50',
+    borderColor: '#2196F3',
     borderRadius: 10,
     backgroundColor: 'transparent',
   },
@@ -232,7 +232,7 @@ const styles = StyleSheet.create({
     padding: 20,
   },
   scanButton: {
-    backgroundColor: '#4CAF50',
+    backgroundColor: '#2196F3',
     padding: 15,
     borderRadius: 10,
     alignItems: 'center',
@@ -255,7 +255,7 @@ const styles = StyleSheet.create({
     marginVertical: 20,
   },
   button: {
-    backgroundColor: '#4CAF50',
+    backgroundColor: '#2196F3',
     paddingHorizontal: 30,
     paddingVertical: 15,
     borderRadius: 10,
@@ -301,7 +301,7 @@ const styles = StyleSheet.create({
   nutritionValue: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#4CAF50',
+    color: '#2196F3',
   },
   nutritionLabel: {
     fontSize: 12,
@@ -314,7 +314,7 @@ const styles = StyleSheet.create({
     marginBottom: 20,
   },
   addButton: {
-    backgroundColor: '#4CAF50',
+    backgroundColor: '#2196F3',
     paddingHorizontal: 40,
     paddingVertical: 15,
     borderRadius: 10,

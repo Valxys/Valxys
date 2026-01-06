@@ -102,7 +102,7 @@ export default function Restaurants() {
                 style={styles.restaurantCard}
                 onPress={() => handleRestaurantPress(restaurant)}
               >
-                <Ionicons name="restaurant" size={40} color="#4CAF50" />
+                <Ionicons name="restaurant" size={40} color="#2196F3" />
                 <Text style={styles.restaurantName}>{restaurant}</Text>
               </TouchableOpacity>
             ))}
@@ -114,7 +114,7 @@ export default function Restaurants() {
             style={styles.backButton}
             onPress={() => setSelectedRestaurant(null)}
           >
-            <Ionicons name="arrow-back" size={24} color="#4CAF50" />
+            <Ionicons name="arrow-back" size={24} color="#2196F3" />
             <Text style={styles.backText}>Back to Restaurants</Text>
           </TouchableOpacity>
 
@@ -136,7 +136,7 @@ export default function Restaurants() {
                     P: {food.protein}g • C: {food.carbs}g • F: {food.fat}g
                   </Text>
                 </View>
-                <Ionicons name="add-circle" size={28} color="#4CAF50" />
+                <Ionicons name="add-circle" size={28} color="#2196F3" />
               </TouchableOpacity>
             ))}
           </ScrollView>
@@ -196,7 +196,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#f5f5f5',
   },
   header: {
-    backgroundColor: '#4CAF50',
+    backgroundColor: '#2196F3',
     padding: 20,
   },
   headerTitle: {
@@ -251,7 +251,7 @@ const styles = StyleSheet.create({
   },
   backText: {
     fontSize: 16,
-    color: '#4CAF50',
+    color: '#2196F3',
     marginLeft: 10,
     fontWeight: '600',
   },
@@ -315,7 +315,7 @@ const styles = StyleSheet.create({
   },
   modalRestaurant: {
     fontSize: 16,
-    color: '#4CAF50',
+    color: '#2196F3',
     marginBottom: 20,
   },
   nutritionContainer: {
@@ -341,7 +341,7 @@ const styles = StyleSheet.create({
     color: '#333',
   },
   addButton: {
-    backgroundColor: '#4CAF50',
+    backgroundColor: '#2196F3',
     padding: 15,
     borderRadius: 10,
     alignItems: 'center',
