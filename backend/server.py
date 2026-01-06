@@ -485,7 +485,7 @@ async def exchange_session_id(request: SessionDataRequest):
                 session_token=session_token
             )
             
-    except httpx.RequestError as e:
+    except httpx.RequestError:
         raise HTTPException(status_code=503, detail="Authentication service unavailable")
     except Exception as e:
         logging.error(f"Session exchange error: {e}")
