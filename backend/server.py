@@ -566,6 +566,7 @@ async def register_with_email(user: UserCreate):
     password_hash = hashlib.sha256(user.password.encode()).hexdigest()
     
     user_id = f"user_{uuid.uuid4().hex[:12]}"
+    created_at = datetime.now(timezone.utc)
     new_user = {
         "user_id": user_id,
         "id": user_id,  # Alias for compatibility
@@ -577,12 +578,23 @@ async def register_with_email(user: UserCreate):
         "subscription_end": None,
         "daily_food_limit": 10,
         "calorie_goal": 2000,
-        "created_at": datetime.now(timezone.utc)
+        "created_at": created_at
     }
     await db.users.insert_one(new_user)
     
-    # Return user without password hash
-    return_user = {k: v for k, v in new_user.items() if k != "password_hash"}
+    # Return user without password hash and with serializable datetime
+    return_user = {
+        "user_id": user_id,
+        "id": user_id,
+        "email": user.email,
+        "name": user.name,
+        "subscription_type": "free",
+        "subscription_start": None,
+        "subscription_end": None,
+        "daily_food_limit": 10,
+        "calorie_goal": 2000,
+        "created_at": created_at.isoformat()
+    }
     return return_user
 
 @api_router.post("/auth/login")
