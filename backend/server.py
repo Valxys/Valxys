@@ -554,6 +554,54 @@ async def exchange_session_id(request: SessionDataRequest):
         logging.error(f"Session exchange error: {e}")
         raise HTTPException(status_code=500, detail="Internal server error")
 
+# Legacy Email/Password Auth (for backward compatibility)
+@api_router.post("/auth/register")
+async def register_with_email(user: UserCreate):
+    """Register with email and password"""
+    existing = await db.users.find_one({"email": user.email}, {"_id": 0})
+    if existing:
+        raise HTTPException(status_code=400, detail="Email already registered")
+    
+    import hashlib
+    password_hash = hashlib.sha256(user.password.encode()).hexdigest()
+    
+    user_id = f"user_{uuid.uuid4().hex[:12]}"
+    new_user = {
+        "user_id": user_id,
+        "id": user_id,  # Alias for compatibility
+        "email": user.email,
+        "password_hash": password_hash,
+        "name": user.name,
+        "subscription_type": "free",
+        "subscription_start": None,
+        "subscription_end": None,
+        "daily_food_limit": 10,
+        "calorie_goal": 2000,
+        "created_at": datetime.now(timezone.utc)
+    }
+    await db.users.insert_one(new_user)
+    
+    # Return user without password hash
+    return_user = {k: v for k, v in new_user.items() if k != "password_hash"}
+    return return_user
+
+@api_router.post("/auth/login")
+async def login_with_email(credentials: UserLogin):
+    """Login with email and password"""
+    user = await db.users.find_one({"email": credentials.email}, {"_id": 0})
+    if not user:
+        raise HTTPException(status_code=401, detail="Invalid credentials")
+    
+    import hashlib
+    password_hash = hashlib.sha256(credentials.password.encode()).hexdigest()
+    
+    if user.get("password_hash") != password_hash:
+        raise HTTPException(status_code=401, detail="Invalid credentials")
+    
+    # Return user without password hash
+    return_user = {k: v for k, v in user.items() if k != "password_hash"}
+    return return_user
+
 @api_router.get("/auth/me")
 async def get_me(current_user: User = Depends(require_user)):
     return current_user
