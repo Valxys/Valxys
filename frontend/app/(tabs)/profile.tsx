@@ -942,4 +942,29 @@ const styles = StyleSheet.create({
     marginTop: 10,
     marginBottom: 20,
   },
+  guestBanner: {
+    backgroundColor: '#FF9800',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 12,
+    gap: 10,
+  },
+  guestBannerText: {
+    color: '#fff',
+    fontSize: 13,
+    fontWeight: '500',
+    flex: 1,
+  },
+  signUpBadge: {
+    backgroundColor: '#fff',
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: 12,
+  },
+  signUpBadgeText: {
+    color: '#FF9800',
+    fontWeight: '600',
+    fontSize: 12,
+  },
 });
