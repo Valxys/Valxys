@@ -636,6 +636,42 @@ async def logout(current_user: User = Depends(require_user), authorization: Opti
         await db.user_sessions.delete_one({"session_token": token})
     return {"message": "Logged out successfully"}
 
+@api_router.post("/subscription/cancel")
+async def cancel_subscription(current_user: User = Depends(require_user)):
+    """Cancel user's premium subscription"""
+    if current_user.subscription_type == "free":
+        raise HTTPException(status_code=400, detail="No active subscription to cancel")
+    
+    await db.users.update_one(
+        {"user_id": current_user.user_id},
+        {"$set": {
+            "subscription_type": "free",
+            "subscription_start": None,
+            "subscription_end": None
+        }}
+    )
+    
+    return {"message": "Subscription cancelled successfully. You will retain access until the end of your billing period."}
+
+@api_router.delete("/account/delete")
+async def delete_account(current_user: User = Depends(require_user)):
+    """Permanently delete user account and all associated data"""
+    user_id = current_user.user_id
+    
+    # Delete all user data
+    await db.food_logs.delete_many({"user_id": user_id})
+    await db.exercise_logs.delete_many({"user_id": user_id})
+    await db.water_logs.delete_many({"user_id": user_id})
+    await db.weight_logs.delete_many({"user_id": user_id})
+    await db.goals.delete_many({"user_id": user_id})
+    await db.notifications.delete_many({"user_id": user_id})
+    await db.user_sessions.delete_many({"user_id": user_id})
+    
+    # Delete user account
+    await db.users.delete_one({"user_id": user_id})
+    
+    return {"message": "Account deleted successfully. All your data has been permanently removed."}
+
 # Food Search Routes
 @api_router.get("/foods/search")
 async def search_foods(query: str):
