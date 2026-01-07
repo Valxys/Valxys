@@ -411,11 +411,11 @@ export default function Weight() {
                 <View 
                   style={[
                     styles.progressBarFill, 
-                    { width: `${Math.min(100, weightSummary.progress_percent || 0)}%` }
+                    { width: `${Math.min(100, weightSummary.progress_percentage || 0)}%` }
                   ]} 
                 />
               </View>
-              <Text style={styles.progressPercent}>{weightSummary.progress_percent?.toFixed(0) || 0}%</Text>
+              <Text style={styles.progressPercent}>{weightSummary.progress_percentage?.toFixed(0) || 0}%</Text>
             </View>
           </View>
         )}
