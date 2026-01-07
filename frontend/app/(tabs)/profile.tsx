@@ -6,6 +6,7 @@ import {
   ScrollView,
   TouchableOpacity,
   Alert,
+  ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -13,11 +14,16 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { subscriptionAPI } from '../../utils/api';
 import Modal from 'react-native-modal';
+import axios from 'axios';
+
+const API_URL = process.env.EXPO_PUBLIC_BACKEND_URL + '/api';
 
 export default function Profile() {
   const router = useRouter();
   const [user, setUser] = useState<any>(null);
   const [showSubscriptionModal, setShowSubscriptionModal] = useState(false);
+  const [showSettingsModal, setShowSettingsModal] = useState(false);
+  const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     loadUser();
@@ -34,6 +40,10 @@ export default function Profile() {
     }
   };
 
+  const getAuthToken = async () => {
+    return await AsyncStorage.getItem('session_token');
+  };
+
   const handleLogout = async () => {
     Alert.alert('Logout', 'Are you sure you want to logout?', [
       { text: 'Cancel', style: 'cancel' },
@@ -42,10 +52,95 @@ export default function Profile() {
         style: 'destructive',
         onPress: async () => {
           await AsyncStorage.removeItem('user');
+          await AsyncStorage.removeItem('session_token');
           router.replace('/(auth)/login');
         },
       },
     ]);
+  };
+
+  const handleCancelMembership = async () => {
+    if (user?.subscription_type === 'free' || !user?.subscription_type) {
+      Alert.alert('Info', 'You don\'t have an active subscription to cancel.');
+      return;
+    }
+
+    Alert.alert(
+      'Cancel Membership',
+      'Are you sure you want to cancel your premium membership? You will lose access to premium features at the end of your billing period.',
+      [
+        { text: 'Keep Subscription', style: 'cancel' },
+        {
+          text: 'Cancel Membership',
+          style: 'destructive',
+          onPress: async () => {
+            setLoading(true);
+            try {
+              const token = await getAuthToken();
+              await axios.post(`${API_URL}/subscription/cancel`, {}, {
+                headers: { Authorization: `Bearer ${token}` }
+              });
+              
+              const updatedUser = { ...user, subscription_type: 'free' };
+              setUser(updatedUser);
+              await AsyncStorage.setItem('user', JSON.stringify(updatedUser));
+              
+              Alert.alert('Success', 'Your subscription has been cancelled. You will retain access until the end of your billing period.');
+            } catch (error: any) {
+              Alert.alert('Error', error.response?.data?.detail || 'Failed to cancel subscription');
+            } finally {
+              setLoading(false);
+            }
+          },
+        },
+      ]
+    );
+  };
+
+  const handleDeleteAccount = async () => {
+    Alert.alert(
+      'Delete Account',
+      'Are you absolutely sure you want to delete your account? This action is PERMANENT and cannot be undone. All your data including food logs, exercise history, and settings will be deleted forever.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete Forever',
+          style: 'destructive',
+          onPress: async () => {
+            // Second confirmation for safety
+            Alert.alert(
+              'Final Confirmation',
+              'This is your last chance. Type "DELETE" in your mind and tap confirm if you really want to delete your account permanently.',
+              [
+                { text: 'Keep Account', style: 'cancel' },
+                {
+                  text: 'Confirm Delete',
+                  style: 'destructive',
+                  onPress: async () => {
+                    setLoading(true);
+                    try {
+                      const token = await getAuthToken();
+                      await axios.delete(`${API_URL}/account/delete`, {
+                        headers: { Authorization: `Bearer ${token}` }
+                      });
+                      
+                      await AsyncStorage.clear();
+                      Alert.alert('Account Deleted', 'Your account and all data have been permanently deleted.', [
+                        { text: 'OK', onPress: () => router.replace('/(auth)/login') }
+                      ]);
+                    } catch (error: any) {
+                      Alert.alert('Error', error.response?.data?.detail || 'Failed to delete account');
+                    } finally {
+                      setLoading(false);
+                    }
+                  },
+                },
+              ]
+            );
+          },
+        },
+      ]
+    );
   };
 
   const handleSubscribe = async (type: string) => {
