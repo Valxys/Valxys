@@ -299,6 +299,94 @@ export default function Exercise() {
           )}
         </View>
 
+        {/* Workout Recommendations Section */}
+        {recommendations && (
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>Recommended Workouts</Text>
+            
+            {/* Basic Workouts (Free) */}
+            {recommendations.basic?.map((workout: any, index: number) => (
+              <View key={`basic-${index}`} style={styles.workoutCard}>
+                <View style={styles.workoutHeader}>
+                  <Text style={styles.workoutName}>{workout.name}</Text>
+                  <View style={[styles.difficultyBadge, { backgroundColor: getDifficultyColor(workout.difficulty) }]}>
+                    <Text style={styles.difficultyText}>{workout.difficulty}</Text>
+                  </View>
+                </View>
+                <View style={styles.workoutStats}>
+                  <View style={styles.workoutStat}>
+                    <Ionicons name="time-outline" size={16} color="#666" />
+                    <Text style={styles.workoutStatText}>{workout.duration} min</Text>
+                  </View>
+                  <View style={styles.workoutStat}>
+                    <Ionicons name="flame-outline" size={16} color="#FF5722" />
+                    <Text style={styles.workoutStatText}>{workout.calories} cal</Text>
+                  </View>
+                </View>
+                <View style={styles.workoutExercises}>
+                  {workout.exercises.map((ex: string, i: number) => (
+                    <Text key={i} style={styles.workoutExercise}>• {ex}</Text>
+                  ))}
+                </View>
+              </View>
+            ))}
+
+            {/* Premium Workouts */}
+            {recommendations.premium?.length > 0 && (
+              <>
+                <View style={styles.premiumHeader}>
+                  <Ionicons name="star" size={18} color="#FFD700" />
+                  <Text style={styles.premiumTitle}>
+                    {isPremium ? 'Premium Workouts' : 'Unlock Premium Workouts'}
+                  </Text>
+                </View>
+                {recommendations.premium.map((workout: any, index: number) => (
+                  <View 
+                    key={`premium-${index}`} 
+                    style={[styles.workoutCard, workout.locked && styles.lockedCard]}
+                  >
+                    {workout.locked && (
+                      <View style={styles.lockedOverlay}>
+                        <Ionicons name="lock-closed" size={24} color="#fff" />
+                        <Text style={styles.lockedText}>Premium</Text>
+                      </View>
+                    )}
+                    <View style={styles.workoutHeader}>
+                      <Text style={[styles.workoutName, workout.locked && styles.lockedName]}>{workout.name}</Text>
+                      <View style={[styles.difficultyBadge, { backgroundColor: getDifficultyColor(workout.difficulty) }]}>
+                        <Text style={styles.difficultyText}>{workout.difficulty}</Text>
+                      </View>
+                    </View>
+                    <View style={styles.workoutStats}>
+                      <View style={styles.workoutStat}>
+                        <Ionicons name="time-outline" size={16} color="#666" />
+                        <Text style={styles.workoutStatText}>{workout.duration} min</Text>
+                      </View>
+                      <View style={styles.workoutStat}>
+                        <Ionicons name="flame-outline" size={16} color="#FF5722" />
+                        <Text style={styles.workoutStatText}>{workout.calories} cal</Text>
+                      </View>
+                      {workout.sets && (
+                        <View style={styles.workoutStat}>
+                          <Ionicons name="repeat-outline" size={16} color="#2196F3" />
+                          <Text style={styles.workoutStatText}>{workout.sets} sets</Text>
+                        </View>
+                      )}
+                    </View>
+                    {!workout.locked && (
+                      <View style={styles.workoutExercises}>
+                        {workout.exercises.map((ex: string, i: number) => (
+                          <Text key={i} style={styles.workoutExercise}>• {ex}</Text>
+                        ))}
+                      </View>
+                    )}
+                  </View>
+                ))}
+              </>
+            )}
+          </View>
+        )}
+
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Today's Activity</Text>
           {exerciseLogs.length === 0 ? (
