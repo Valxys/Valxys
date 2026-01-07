@@ -28,11 +28,11 @@ print('User ID: ' + visitorId);
 ## Step 2: Test Backend API
 ```bash
 # Test auth endpoint
-curl -X GET "https://mealtracker-74.preview.emergentagent.com/api/auth/me" \
+curl -X GET "https://health-buddy-145.preview.emergentagent.com/api/auth/me" \
   -H "Authorization: Bearer YOUR_SESSION_TOKEN"
 
 # Test food search
-curl -X GET "https://mealtracker-74.preview.emergentagent.com/api/foods/search?query=chicken"
+curl -X GET "https://health-buddy-145.preview.emergentagent.com/api/foods/search?query=chicken"
 ```
 
 ## Step 3: Browser Testing
@@ -47,7 +47,7 @@ await page.context.add_cookies([{
     "secure": True,
     "sameSite": "None"
 }])
-await page.goto("https://mealtracker-74.preview.emergentagent.com")
+await page.goto("https://health-buddy-145.preview.emergentagent.com")
 ```
 
 ## Quick Debug
