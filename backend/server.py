@@ -1831,16 +1831,147 @@ async def update_calorie_goal(goal: int, current_user: User = Depends(require_us
 
 # Premium Feature Routes (Only AI Chat requires subscription)
 
+# User Profile Management (FREE)
+@api_router.get("/profile/{user_id}")
+async def get_user_profile(user_id: str, current_user: User = Depends(require_user)):
+    """Get user profile including height, weight goals, etc."""
+    if current_user.user_id != user_id:
+        raise HTTPException(status_code=403, detail="Access denied")
+    
+    profile = await db.user_profiles.find_one({"user_id": user_id}, {"_id": 0})
+    user = await db.users.find_one({"user_id": user_id}, {"_id": 0, "password_hash": 0})
+    
+    if not profile:
+        profile = {"user_id": user_id}
+    
+    return {**profile, "user": user}
+
+@api_router.put("/profile/{user_id}")
+async def update_user_profile(user_id: str, profile: UserProfileUpdate, current_user: User = Depends(require_user)):
+    """Update user profile"""
+    if current_user.user_id != user_id:
+        raise HTTPException(status_code=403, detail="Access denied")
+    
+    # Calculate height in cm if feet/inches provided
+    height_cm = profile.height_cm
+    if profile.height_ft or profile.height_in:
+        ft = profile.height_ft or 0
+        inches = profile.height_in or 0
+        height_cm = (ft * 12 + inches) * 2.54
+    
+    update_data = {
+        "user_id": user_id,
+        "updated_at": datetime.now(timezone.utc)
+    }
+    
+    if height_cm:
+        update_data["height_cm"] = round(height_cm, 1)
+    if profile.starting_weight_kg:
+        update_data["starting_weight_kg"] = profile.starting_weight_kg
+    if profile.goal_weight_kg:
+        update_data["goal_weight_kg"] = profile.goal_weight_kg
+    if profile.birth_date:
+        update_data["birth_date"] = profile.birth_date
+    if profile.gender:
+        update_data["gender"] = profile.gender
+    
+    await db.user_profiles.update_one(
+        {"user_id": user_id},
+        {"$set": update_data},
+        upsert=True
+    )
+    
+    return {"message": "Profile updated", "profile": update_data}
+
 # Weight Tracking (FREE)
 @api_router.post("/weight-logs")
 async def create_weight_log(log: WeightLogCreate, current_user: User = Depends(require_user)):
-    weight_kg = log.weight_kg if log.weight_kg else log.weight_lbs * 0.453592
-    weight_lbs = log.weight_lbs if log.weight_lbs else log.weight_kg * 2.20462
-    bmi = (weight_kg / ((log.height_cm / 100) ** 2)) if log.height_cm else None
+    if current_user.user_id != log.user_id:
+        raise HTTPException(status_code=403, detail="Access denied")
     
-    log_obj = WeightLog(user_id=log.user_id, weight_kg=round(weight_kg, 1), weight_lbs=round(weight_lbs, 1), bmi=round(bmi, 1) if bmi else None)
-    await db.weight_logs.insert_one(log_obj.dict())
+    weight_kg = log.weight_kg if log.weight_kg else (log.weight_lbs * 0.453592 if log.weight_lbs else None)
+    weight_lbs = log.weight_lbs if log.weight_lbs else (log.weight_kg * 2.20462 if log.weight_kg else None)
+    
+    if not weight_kg and not weight_lbs:
+        raise HTTPException(status_code=400, detail="Weight is required")
+    
+    # Get user's height from profile for BMI calculation
+    profile = await db.user_profiles.find_one({"user_id": log.user_id}, {"_id": 0})
+    height_cm = log.height_cm or (profile.get("height_cm") if profile else None)
+    
+    bmi = None
+    if height_cm and weight_kg:
+        bmi = weight_kg / ((height_cm / 100) ** 2)
+    
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    
+    log_obj = {
+        "id": str(uuid.uuid4()),
+        "user_id": log.user_id,
+        "weight_kg": round(weight_kg, 1),
+        "weight_lbs": round(weight_lbs, 1),
+        "bmi": round(bmi, 1) if bmi else None,
+        "notes": log.notes,
+        "date": today,
+        "logged_at": datetime.now(timezone.utc)
+    }
+    
+    await db.weight_logs.insert_one(log_obj)
+    
+    # Update user's streaks for weight logging
+    await update_weight_streak(log.user_id)
+    
+    # Check if this is a new personal best (lowest weight)
+    await check_weight_record(log.user_id, weight_kg, today)
+    
     return log_obj
+
+async def update_weight_streak(user_id: str):
+    """Update weight logging streak"""
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    streak_data = await db.user_streaks.find_one({"user_id": user_id}, {"_id": 0})
+    
+    if not streak_data:
+        streak_data = {"user_id": user_id}
+    
+    last_log = streak_data.get("last_weight_log")
+    if last_log != today:
+        yesterday = (datetime.now(timezone.utc) - timedelta(days=1)).strftime("%Y-%m-%d")
+        if last_log == yesterday:
+            streak_data["weight_loss_streak"] = streak_data.get("weight_loss_streak", 0) + 1
+        else:
+            streak_data["weight_loss_streak"] = 1
+        
+        streak_data["last_weight_log"] = today
+        if streak_data["weight_loss_streak"] > streak_data.get("longest_weight_streak", 0):
+            streak_data["longest_weight_streak"] = streak_data["weight_loss_streak"]
+        
+        await db.user_streaks.update_one(
+            {"user_id": user_id},
+            {"$set": streak_data},
+            upsert=True
+        )
+
+async def check_weight_record(user_id: str, weight_kg: float, date: str):
+    """Check and update lowest weight record"""
+    current_record = await db.personal_records.find_one(
+        {"user_id": user_id, "record_type": "lowest_weight"},
+        {"_id": 0}
+    )
+    
+    if not current_record or weight_kg < current_record.get("value", float('inf')):
+        await db.personal_records.update_one(
+            {"user_id": user_id, "record_type": "lowest_weight"},
+            {"$set": {
+                "id": str(uuid.uuid4()),
+                "user_id": user_id,
+                "record_type": "lowest_weight",
+                "value": weight_kg,
+                "date": date,
+                "created_at": datetime.now(timezone.utc)
+            }},
+            upsert=True
+        )
 
 @api_router.get("/weight-logs/{user_id}")
 async def get_weight_logs(user_id: str, days: int = 30, current_user: User = Depends(require_user)):
@@ -1848,6 +1979,142 @@ async def get_weight_logs(user_id: str, days: int = 30, current_user: User = Dep
         raise HTTPException(status_code=403, detail="Access denied")
     logs = await db.weight_logs.find({"user_id": user_id}, {"_id": 0}).sort("logged_at", -1).limit(days).to_list(days)
     return list(reversed(logs))
+
+@api_router.get("/weight-logs/{user_id}/summary")
+async def get_weight_summary(user_id: str, current_user: User = Depends(require_user)):
+    """Get weight loss summary and progress"""
+    if current_user.user_id != user_id:
+        raise HTTPException(status_code=403, detail="Access denied")
+    
+    profile = await db.user_profiles.find_one({"user_id": user_id}, {"_id": 0})
+    logs = await db.weight_logs.find({"user_id": user_id}, {"_id": 0}).sort("logged_at", 1).to_list(1000)
+    
+    if not logs:
+        return {
+            "current_weight": None,
+            "starting_weight": profile.get("starting_weight_kg") if profile else None,
+            "goal_weight": profile.get("goal_weight_kg") if profile else None,
+            "total_lost": 0,
+            "to_goal": None,
+            "progress_percent": 0,
+            "bmi": None,
+            "trend": "no_data"
+        }
+    
+    current_weight = logs[-1].get("weight_kg")
+    starting_weight = profile.get("starting_weight_kg") if profile else logs[0].get("weight_kg")
+    goal_weight = profile.get("goal_weight_kg") if profile else None
+    
+    total_lost = starting_weight - current_weight if starting_weight else 0
+    to_goal = current_weight - goal_weight if goal_weight else None
+    
+    progress_percent = 0
+    if starting_weight and goal_weight and starting_weight != goal_weight:
+        total_to_lose = starting_weight - goal_weight
+        progress_percent = min(100, max(0, (total_lost / total_to_lose) * 100))
+    
+    # Determine trend (last 7 days)
+    recent_logs = logs[-7:] if len(logs) >= 7 else logs
+    trend = "stable"
+    if len(recent_logs) >= 2:
+        first_recent = recent_logs[0].get("weight_kg")
+        last_recent = recent_logs[-1].get("weight_kg")
+        diff = last_recent - first_recent
+        if diff < -0.5:
+            trend = "losing"
+        elif diff > 0.5:
+            trend = "gaining"
+    
+    return {
+        "current_weight": current_weight,
+        "current_weight_lbs": round(current_weight * 2.20462, 1) if current_weight else None,
+        "starting_weight": starting_weight,
+        "goal_weight": goal_weight,
+        "total_lost": round(total_lost, 1),
+        "total_lost_lbs": round(total_lost * 2.20462, 1) if total_lost else 0,
+        "to_goal": round(to_goal, 1) if to_goal else None,
+        "progress_percent": round(progress_percent, 1),
+        "bmi": logs[-1].get("bmi") if logs else None,
+        "trend": trend,
+        "total_entries": len(logs)
+    }
+
+# Progress Photos (FREE for basic, PREMIUM for unlimited storage)
+@api_router.post("/progress-photos")
+async def upload_progress_photo(photo: ProgressPhotoCreate, current_user: User = Depends(require_user)):
+    """Upload a progress photo"""
+    if current_user.user_id != photo.user_id:
+        raise HTTPException(status_code=403, detail="Access denied")
+    
+    # Free users limited to 6 photos (2 before, 2 during, 2 after)
+    if current_user.subscription_type == "free":
+        existing_count = await db.progress_photos.count_documents({"user_id": photo.user_id})
+        if existing_count >= 6:
+            raise HTTPException(status_code=403, detail="Free users limited to 6 progress photos. Upgrade to Premium for unlimited photos!")
+    
+    photo_obj = {
+        "id": str(uuid.uuid4()),
+        "user_id": photo.user_id,
+        "photo_type": photo.photo_type,
+        "image_base64": photo.image_base64,
+        "weight_at_photo": photo.weight_at_photo,
+        "notes": photo.notes,
+        "date": datetime.now(timezone.utc).strftime("%Y-%m-%d"),
+        "created_at": datetime.now(timezone.utc)
+    }
+    
+    await db.progress_photos.insert_one(photo_obj)
+    
+    # Don't return base64 in response (too large)
+    return {
+        "id": photo_obj["id"],
+        "photo_type": photo_obj["photo_type"],
+        "weight_at_photo": photo_obj["weight_at_photo"],
+        "date": photo_obj["date"],
+        "notes": photo_obj["notes"]
+    }
+
+@api_router.get("/progress-photos/{user_id}")
+async def get_progress_photos(user_id: str, current_user: User = Depends(require_user)):
+    """Get all progress photos for a user"""
+    if current_user.user_id != user_id:
+        raise HTTPException(status_code=403, detail="Access denied")
+    
+    photos = await db.progress_photos.find(
+        {"user_id": user_id},
+        {"_id": 0}
+    ).sort("created_at", -1).to_list(100)
+    
+    return photos
+
+@api_router.get("/progress-photos/{user_id}/{photo_id}")
+async def get_progress_photo(user_id: str, photo_id: str, current_user: User = Depends(require_user)):
+    """Get a specific progress photo"""
+    if current_user.user_id != user_id:
+        raise HTTPException(status_code=403, detail="Access denied")
+    
+    photo = await db.progress_photos.find_one(
+        {"user_id": user_id, "id": photo_id},
+        {"_id": 0}
+    )
+    
+    if not photo:
+        raise HTTPException(status_code=404, detail="Photo not found")
+    
+    return photo
+
+@api_router.delete("/progress-photos/{user_id}/{photo_id}")
+async def delete_progress_photo(user_id: str, photo_id: str, current_user: User = Depends(require_user)):
+    """Delete a progress photo"""
+    if current_user.user_id != user_id:
+        raise HTTPException(status_code=403, detail="Access denied")
+    
+    result = await db.progress_photos.delete_one({"user_id": user_id, "id": photo_id})
+    
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Photo not found")
+    
+    return {"message": "Photo deleted"}
 
 # Water Tracking (FREE)
 @api_router.post("/water-logs")
