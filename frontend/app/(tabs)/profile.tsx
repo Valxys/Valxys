@@ -20,6 +20,30 @@ import axios from 'axios';
 const API_URL = process.env.EXPO_PUBLIC_BACKEND_URL + '/api';
 const SUPPORT_EMAIL = 'lyfecalorie@gmail.com';
 
+// Theme options
+const THEMES = [
+  { id: 'blue', name: 'Ocean Blue', primary: '#2196F3', secondary: '#64B5F6', accent: '#1976D2' },
+  { id: 'green', name: 'Forest Green', primary: '#4CAF50', secondary: '#81C784', accent: '#388E3C' },
+  { id: 'purple', name: 'Royal Purple', primary: '#9C27B0', secondary: '#BA68C8', accent: '#7B1FA2' },
+  { id: 'orange', name: 'Sunset Orange', primary: '#FF9800', secondary: '#FFB74D', accent: '#F57C00' },
+  { id: 'red', name: 'Ruby Red', primary: '#F44336', secondary: '#E57373', accent: '#D32F2F' },
+  { id: 'teal', name: 'Teal Wave', primary: '#009688', secondary: '#4DB6AC', accent: '#00796B' },
+  { id: 'pink', name: 'Rose Pink', primary: '#E91E63', secondary: '#F06292', accent: '#C2185B' },
+  { id: 'dark', name: 'Dark Mode', primary: '#37474F', secondary: '#546E7A', accent: '#263238' },
+];
+
+// Language options
+const LANGUAGES = [
+  { id: 'en', name: 'English', flag: '🇺🇸' },
+  { id: 'es', name: 'Español', flag: '🇪🇸' },
+  { id: 'fr', name: 'Français', flag: '🇫🇷' },
+  { id: 'de', name: 'Deutsch', flag: '🇩🇪' },
+  { id: 'pt', name: 'Português', flag: '🇧🇷' },
+  { id: 'zh', name: '中文', flag: '🇨🇳' },
+  { id: 'ja', name: '日本語', flag: '🇯🇵' },
+  { id: 'ko', name: '한국어', flag: '🇰🇷' },
+];
+
 export default function Profile() {
   const router = useRouter();
   const [user, setUser] = useState<any>(null);
@@ -28,7 +52,30 @@ export default function Profile() {
   const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [showHelpModal, setShowHelpModal] = useState(false);
   const [showTermsModal, setShowTermsModal] = useState(false);
+  const [showNotificationsModal, setShowNotificationsModal] = useState(false);
+  const [showGoalsModal, setShowGoalsModal] = useState(false);
+  const [showThemeModal, setShowThemeModal] = useState(false);
+  const [showLanguageModal, setShowLanguageModal] = useState(false);
   const [loading, setLoading] = useState(false);
+  
+  // Settings state
+  const [notifications, setNotifications] = useState({
+    mealReminders: true,
+    waterReminders: true,
+    workoutReminders: false,
+    weeklyReport: true,
+    achievements: true,
+  });
+  
+  const [goals, setGoals] = useState({
+    dailyCalories: 2000,
+    dailyWater: 2000,
+    targetWeight: 70,
+    weeklyWorkouts: 3,
+  });
+  
+  const [selectedTheme, setSelectedTheme] = useState('blue');
+  const [selectedLanguage, setSelectedLanguage] = useState('en');
 
   useEffect(() => {
     loadUser();
