@@ -275,4 +275,24 @@ const styles = StyleSheet.create({
   arrow: {
     color: '#2196F3',
   },
+  buttonsContainer: {
+    alignItems: 'center',
+    gap: 15,
+  },
+  previewButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(255,255,255,0.2)',
+    paddingHorizontal: 25,
+    paddingVertical: 12,
+    borderRadius: 25,
+    borderWidth: 2,
+    borderColor: '#fff',
+    gap: 8,
+  },
+  previewButtonText: {
+    color: '#fff',
+    fontSize: 14,
+    fontWeight: '600',
+  },
 });
