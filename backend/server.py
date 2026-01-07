@@ -1025,6 +1025,99 @@ async def get_workout_recommendations(user_id: str, current_user: User = Depends
             "exercises": ["Sun salutation", "Warrior poses", "Balance poses", "Hip openers", "Savasana"],
             "difficulty": "medium",
             "type": "premium"
+        },
+        # Additional Premium Workouts for INFINITE variety
+        {
+            "name": "Upper Body Blast",
+            "duration": 35,
+            "calories": 220,
+            "exercises": ["Push-ups", "Tricep dips", "Bicep curls", "Lateral raises", "Plank holds"],
+            "difficulty": "medium",
+            "type": "premium",
+            "sets": 4,
+            "rest_time": 45
+        },
+        {
+            "name": "Lower Body Sculptor",
+            "duration": 40,
+            "calories": 280,
+            "exercises": ["Squats", "Lunges", "Glute bridges", "Calf raises", "Wall sits"],
+            "difficulty": "medium",
+            "type": "premium",
+            "sets": 4,
+            "rest_time": 45
+        },
+        {
+            "name": "Cardio Kickboxing",
+            "duration": 30,
+            "calories": 350,
+            "exercises": ["Jab-cross combos", "Front kicks", "Knee strikes", "Hook punches", "Speed bag"],
+            "difficulty": "hard",
+            "type": "premium",
+            "sets": 5,
+            "rest_time": 30
+        },
+        {
+            "name": "Pilates Core",
+            "duration": 25,
+            "calories": 130,
+            "exercises": ["The Hundred", "Roll-ups", "Single leg stretch", "Double leg stretch", "Teaser"],
+            "difficulty": "medium",
+            "type": "premium"
+        },
+        {
+            "name": "Swimming Simulation",
+            "duration": 20,
+            "calories": 180,
+            "exercises": ["Arm strokes", "Flutter kicks", "Butterfly motion", "Treading water", "Cool down stretch"],
+            "difficulty": "medium",
+            "type": "premium"
+        },
+        {
+            "name": "Tabata Training",
+            "duration": 20,
+            "calories": 280,
+            "exercises": ["20s Sprints", "20s Squats", "20s Burpees", "20s Push-ups", "20s Mountain climbers"],
+            "difficulty": "hard",
+            "type": "premium",
+            "sets": 8,
+            "rest_time": 10
+        },
+        {
+            "name": "Flexibility & Mobility",
+            "duration": 30,
+            "calories": 80,
+            "exercises": ["Hip circles", "Shoulder stretches", "Hamstring stretches", "Quad stretches", "Spine twists"],
+            "difficulty": "easy",
+            "type": "premium"
+        },
+        {
+            "name": "Power Athlete",
+            "duration": 50,
+            "calories": 450,
+            "exercises": ["Box jumps", "Power cleans", "Snatches", "Clean and jerk", "Sprints"],
+            "difficulty": "hard",
+            "type": "premium",
+            "sets": 5,
+            "rest_time": 90
+        },
+        {
+            "name": "Dance Cardio",
+            "duration": 35,
+            "calories": 320,
+            "exercises": ["Salsa steps", "Hip hop moves", "Ballet basics", "Zumba combos", "Cool down"],
+            "difficulty": "medium",
+            "type": "premium"
+        },
+        {
+            "name": "Resistance Band Workout",
+            "duration": 30,
+            "calories": 200,
+            "exercises": ["Band pull-aparts", "Banded squats", "Lateral walks", "Bicep curls", "Shoulder press"],
+            "difficulty": "medium",
+            "type": "premium",
+            "sets": 3,
+            "rest_time": 30
         }
     ]
     
@@ -1032,7 +1125,9 @@ async def get_workout_recommendations(user_id: str, current_user: User = Depends
         return {
             "basic": basic_workouts,
             "premium": premium_workouts,
-            "is_premium": True
+            "is_premium": True,
+            "total_workouts": len(basic_workouts) + len(premium_workouts),
+            "message": "Unlimited access to all workouts!"
         }
     else:
         # Show premium workouts as locked previews
@@ -1040,7 +1135,9 @@ async def get_workout_recommendations(user_id: str, current_user: User = Depends
         return {
             "basic": basic_workouts,
             "premium": locked_premium,
-            "is_premium": False
+            "is_premium": False,
+            "total_workouts": len(basic_workouts),
+            "message": f"Upgrade to unlock {len(premium_workouts)} more workouts!"
         }
 
 # Calendar Routes
