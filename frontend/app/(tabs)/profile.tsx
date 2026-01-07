@@ -432,6 +432,128 @@ export default function Profile() {
           </TouchableOpacity>
         </View>
       </Modal>
+
+      {/* Help & Support Modal */}
+      <Modal
+        isVisible={showHelpModal}
+        onBackdropPress={() => setShowHelpModal(false)}
+        style={styles.modal}
+      >
+        <View style={styles.modalContent}>
+          <Text style={styles.modalTitle}>Help & Support</Text>
+          
+          <View style={styles.helpSection}>
+            <Ionicons name="mail" size={40} color="#2196F3" style={{ marginBottom: 15 }} />
+            <Text style={styles.helpTitle}>Contact Us</Text>
+            <Text style={styles.helpText}>
+              Have questions, feedback, or need assistance? We're here to help!
+            </Text>
+            <Text style={styles.emailText}>{SUPPORT_EMAIL}</Text>
+            
+            <TouchableOpacity style={styles.emailButton} onPress={handleEmailSupport}>
+              <Ionicons name="send" size={20} color="#fff" />
+              <Text style={styles.emailButtonText}>Send Email</Text>
+            </TouchableOpacity>
+          </View>
+
+          <View style={styles.helpDivider} />
+
+          <View style={styles.faqSection}>
+            <Text style={styles.faqTitle}>Frequently Asked Questions</Text>
+            
+            <View style={styles.faqItem}>
+              <Text style={styles.faqQuestion}>How do I track my calories?</Text>
+              <Text style={styles.faqAnswer}>Use the home screen to search and add foods. You can also scan barcodes or browse restaurant menus.</Text>
+            </View>
+            
+            <View style={styles.faqItem}>
+              <Text style={styles.faqQuestion}>What is the AI Chat feature?</Text>
+              <Text style={styles.faqAnswer}>Our AI assistant can provide personalized meal and workout recommendations based on your goals (Premium feature).</Text>
+            </View>
+            
+            <View style={styles.faqItem}>
+              <Text style={styles.faqQuestion}>How do I cancel my subscription?</Text>
+              <Text style={styles.faqAnswer}>Go to Settings → Cancel Membership. Your access will continue until the end of your billing period.</Text>
+            </View>
+          </View>
+
+          <TouchableOpacity
+            style={styles.closeButton}
+            onPress={() => setShowHelpModal(false)}
+          >
+            <Text style={styles.closeButtonText}>Close</Text>
+          </TouchableOpacity>
+        </View>
+      </Modal>
+
+      {/* Terms & Privacy Modal */}
+      <Modal
+        isVisible={showTermsModal}
+        onBackdropPress={() => setShowTermsModal(false)}
+        style={styles.modal}
+      >
+        <ScrollView style={styles.modalContent}>
+          <Text style={styles.modalTitle}>Terms & Privacy</Text>
+          
+          <View style={styles.termsSection}>
+            <Text style={styles.termsSectionTitle}>Terms of Service</Text>
+            <Text style={styles.termsText}>
+              Welcome to Lyfe Calorie Counter. By using our app, you agree to these terms.
+            </Text>
+            <Text style={styles.termsText}>
+              1. <Text style={styles.termsBold}>Account:</Text> You are responsible for maintaining the security of your account and all activities under it.
+            </Text>
+            <Text style={styles.termsText}>
+              2. <Text style={styles.termsBold}>Content:</Text> You retain ownership of data you enter. We use it only to provide and improve our services.
+            </Text>
+            <Text style={styles.termsText}>
+              3. <Text style={styles.termsBold}>Subscriptions:</Text> Premium features require a paid subscription. Subscriptions auto-renew unless cancelled.
+            </Text>
+            <Text style={styles.termsText}>
+              4. <Text style={styles.termsBold}>Health Disclaimer:</Text> Lyfe provides general nutrition information only. Consult healthcare professionals for medical advice.
+            </Text>
+          </View>
+
+          <View style={styles.termsSection}>
+            <Text style={styles.termsSectionTitle}>Privacy Policy</Text>
+            <Text style={styles.termsText}>
+              Your privacy matters to us. Here's how we handle your data:
+            </Text>
+            <Text style={styles.termsText}>
+              • <Text style={styles.termsBold}>Data Collection:</Text> We collect email, name, and nutrition/fitness data you enter.
+            </Text>
+            <Text style={styles.termsText}>
+              • <Text style={styles.termsBold}>Data Usage:</Text> Your data is used to provide personalized tracking and recommendations.
+            </Text>
+            <Text style={styles.termsText}>
+              • <Text style={styles.termsBold}>Data Security:</Text> We use industry-standard encryption to protect your information.
+            </Text>
+            <Text style={styles.termsText}>
+              • <Text style={styles.termsBold}>Data Sharing:</Text> We never sell your personal data to third parties.
+            </Text>
+            <Text style={styles.termsText}>
+              • <Text style={styles.termsBold}>Data Deletion:</Text> You can delete your account and all associated data anytime from Settings.
+            </Text>
+          </View>
+
+          <View style={styles.termsSection}>
+            <Text style={styles.termsSectionTitle}>Contact</Text>
+            <Text style={styles.termsText}>
+              For questions about these terms or our privacy practices, contact us at:
+            </Text>
+            <Text style={styles.emailText}>{SUPPORT_EMAIL}</Text>
+          </View>
+
+          <Text style={styles.termsFooter}>Last updated: January 2025</Text>
+
+          <TouchableOpacity
+            style={[styles.closeButton, { marginBottom: 30 }]}
+            onPress={() => setShowTermsModal(false)}
+          >
+            <Text style={styles.closeButtonText}>Close</Text>
+          </TouchableOpacity>
+        </ScrollView>
+      </Modal>
     </SafeAreaView>
   );
 }
