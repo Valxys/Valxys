@@ -573,8 +573,10 @@ export default function Profile() {
           </TouchableOpacity>
 
           <TouchableOpacity style={styles.menuItem} onPress={handleLogout}>
-            <Ionicons name="log-out-outline" size={24} color="#f44336" />
-            <Text style={[styles.menuText, { color: '#f44336' }]}>Logout</Text>
+            <Ionicons name={isGuest ? "exit-outline" : "log-out-outline"} size={24} color={isGuest ? "#FF9800" : "#f44336"} />
+            <Text style={[styles.menuText, { color: isGuest ? "#FF9800" : "#f44336" }]}>
+              {isGuest ? "Exit Guest Mode" : "Logout"}
+            </Text>
             <Ionicons name="chevron-forward" size={24} color="#ccc" />
           </TouchableOpacity>
         </View>
