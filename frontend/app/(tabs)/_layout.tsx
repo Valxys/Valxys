@@ -28,11 +28,20 @@ export default function TabsLayout() {
         }}
       />
       <Tabs.Screen
-        name="calendar"
+        name="weight"
         options={{
-          title: 'Calendar',
+          title: 'Weight',
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="calendar" size={size} color={color} />
+            <Ionicons name="scale" size={size} color={color} />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="activity"
+        options={{
+          title: 'Activity',
+          tabBarIcon: ({ color, size }) => (
+            <Ionicons name="footsteps" size={size} color={color} />
           ),
         }}
       />
@@ -46,21 +55,24 @@ export default function TabsLayout() {
         }}
       />
       <Tabs.Screen
-        name="water"
-        options={{
-          title: 'Water',
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="water" size={size} color={color} />
-          ),
-        }}
-      />
-      <Tabs.Screen
         name="profile"
         options={{
           title: 'Profile',
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="person" size={size} color={color} />
           ),
+        }}
+      />
+      <Tabs.Screen
+        name="calendar"
+        options={{
+          href: null, // Accessible but not in main tab bar
+        }}
+      />
+      <Tabs.Screen
+        name="water"
+        options={{
+          href: null, // Accessible but not in main tab bar
         }}
       />
       <Tabs.Screen
