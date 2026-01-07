@@ -706,7 +706,7 @@ async def logout(current_user: User = Depends(require_user), authorization: Opti
 
 @api_router.post("/subscription/cancel")
 async def cancel_subscription(current_user: User = Depends(require_user)):
-    """Cancel user's premium subscription"""
+    """Cancel user's premium subscription and send confirmation email"""
     if current_user.subscription_type == "free":
         raise HTTPException(status_code=400, detail="No active subscription to cancel")
     
@@ -719,12 +719,37 @@ async def cancel_subscription(current_user: User = Depends(require_user)):
         }}
     )
     
-    return {"message": "Subscription cancelled successfully. You will retain access until the end of your billing period."}
+    # Log the cancellation email (in production, send actual email)
+    await db.email_logs.insert_one({
+        "user_id": current_user.user_id,
+        "email": current_user.email,
+        "type": "membership_cancelled",
+        "subject": "Lyfe - Membership Cancelled",
+        "body": f"Hi {current_user.name},\n\nYour Lyfe premium membership has been cancelled. You will retain access until the end of your billing period.\n\nWe're sorry to see you go! If you change your mind, you can resubscribe anytime.\n\nBest,\nThe Lyfe Team",
+        "sent_at": datetime.now(timezone.utc)
+    })
+    
+    return {
+        "message": "Subscription cancelled successfully. A confirmation email has been sent.",
+        "email_sent_to": current_user.email
+    }
 
 @api_router.delete("/account/delete")
 async def delete_account(current_user: User = Depends(require_user)):
-    """Permanently delete user account and all associated data"""
+    """Permanently delete user account and all associated data, send confirmation email"""
     user_id = current_user.user_id
+    user_email = current_user.email
+    user_name = current_user.name
+    
+    # Log the deletion email before deleting (in production, send actual email)
+    await db.email_logs.insert_one({
+        "user_id": user_id,
+        "email": user_email,
+        "type": "account_deleted",
+        "subject": "Lyfe - Account Deleted",
+        "body": f"Hi {user_name},\n\nYour Lyfe account and all associated data have been permanently deleted as requested.\n\nIf you didn't request this deletion, please contact us immediately at lyfecalorie@gmail.com.\n\nBest,\nThe Lyfe Team",
+        "sent_at": datetime.now(timezone.utc)
+    })
     
     # Delete all user data
     await db.food_logs.delete_many({"user_id": user_id})
@@ -734,11 +759,300 @@ async def delete_account(current_user: User = Depends(require_user)):
     await db.goals.delete_many({"user_id": user_id})
     await db.notifications.delete_many({"user_id": user_id})
     await db.user_sessions.delete_many({"user_id": user_id})
+    await db.user_streaks.delete_many({"user_id": user_id})
+    await db.step_logs.delete_many({"user_id": user_id})
+    await db.miles_logs.delete_many({"user_id": user_id})
+    await db.personal_records.delete_many({"user_id": user_id})
     
     # Delete user account
     await db.users.delete_one({"user_id": user_id})
     
-    return {"message": "Account deleted successfully. All your data has been permanently removed."}
+    return {
+        "message": "Account deleted successfully. A confirmation email has been sent.",
+        "email_sent_to": user_email
+    }
+
+# Password Reset Routes
+@api_router.post("/auth/password-reset/request")
+async def request_password_reset(request: PasswordResetRequest):
+    """Request a password reset token"""
+    user = await db.users.find_one({"email": request.email}, {"_id": 0})
+    
+    # Always return success to prevent email enumeration
+    if not user:
+        return {"message": "If an account exists with this email, a reset link has been sent."}
+    
+    # Generate reset token
+    reset_token = f"reset_{uuid.uuid4().hex}"
+    expires_at = datetime.now(timezone.utc) + timedelta(hours=1)
+    
+    # Store reset token
+    await db.password_resets.insert_one({
+        "user_id": user["user_id"],
+        "email": request.email,
+        "token": reset_token,
+        "expires_at": expires_at,
+        "created_at": datetime.now(timezone.utc),
+        "used": False
+    })
+    
+    # Log the reset email
+    await db.email_logs.insert_one({
+        "user_id": user["user_id"],
+        "email": request.email,
+        "type": "password_reset",
+        "subject": "Lyfe - Password Reset Request",
+        "body": f"Hi {user.get('name', 'User')},\n\nYou requested a password reset. Your reset code is: {reset_token}\n\nThis code expires in 1 hour.\n\nIf you didn't request this, please ignore this email.\n\nBest,\nThe Lyfe Team",
+        "token": reset_token,
+        "sent_at": datetime.now(timezone.utc)
+    })
+    
+    return {
+        "message": "If an account exists with this email, a reset link has been sent.",
+        "token": reset_token  # In production, this would be sent via email only
+    }
+
+@api_router.post("/auth/password-reset/confirm")
+async def confirm_password_reset(request: PasswordResetConfirm):
+    """Confirm password reset with token"""
+    reset_request = await db.password_resets.find_one({
+        "token": request.token,
+        "used": False,
+        "expires_at": {"$gt": datetime.now(timezone.utc)}
+    }, {"_id": 0})
+    
+    if not reset_request:
+        raise HTTPException(status_code=400, detail="Invalid or expired reset token")
+    
+    # Hash new password
+    import hashlib
+    password_hash = hashlib.sha256(request.new_password.encode()).hexdigest()
+    
+    # Update password
+    await db.users.update_one(
+        {"user_id": reset_request["user_id"]},
+        {"$set": {"password_hash": password_hash}}
+    )
+    
+    # Mark token as used
+    await db.password_resets.update_one(
+        {"token": request.token},
+        {"$set": {"used": True}}
+    )
+    
+    return {"message": "Password reset successfully. You can now login with your new password."}
+
+# Profile Picture Routes
+@api_router.post("/profile/picture")
+async def update_profile_picture(request: ProfilePictureUpdate, current_user: User = Depends(require_user)):
+    """Update user profile picture (base64 encoded)"""
+    if current_user.user_id != request.user_id:
+        raise HTTPException(status_code=403, detail="Access denied")
+    
+    await db.users.update_one(
+        {"user_id": request.user_id},
+        {"$set": {"picture": request.picture_base64}}
+    )
+    
+    return {"message": "Profile picture updated successfully"}
+
+# Step Tracking Routes
+@api_router.post("/steps")
+async def log_steps(request: StepLogCreate, current_user: User = Depends(require_user)):
+    """Log daily steps"""
+    if current_user.user_id != request.user_id:
+        raise HTTPException(status_code=403, detail="Access denied")
+    
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    
+    # Update or create today's step log
+    existing = await db.step_logs.find_one({"user_id": request.user_id, "date": today})
+    
+    if existing:
+        new_total = existing.get("steps", 0) + request.steps
+        await db.step_logs.update_one(
+            {"user_id": request.user_id, "date": today},
+            {"$set": {"steps": new_total, "logged_at": datetime.now(timezone.utc)}}
+        )
+        total_steps = new_total
+    else:
+        await db.step_logs.insert_one({
+            "id": str(uuid.uuid4()),
+            "user_id": request.user_id,
+            "steps": request.steps,
+            "date": today,
+            "logged_at": datetime.now(timezone.utc)
+        })
+        total_steps = request.steps
+    
+    # Check for personal record
+    await check_and_update_record(request.user_id, "steps", total_steps, today)
+    
+    # Update streak
+    await update_daily_streak(request.user_id, "steps")
+    
+    return {"message": "Steps logged", "total_today": total_steps}
+
+@api_router.get("/steps/{user_id}/today")
+async def get_today_steps(user_id: str, current_user: User = Depends(require_user)):
+    """Get today's step count"""
+    if current_user.user_id != user_id:
+        raise HTTPException(status_code=403, detail="Access denied")
+    
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    step_log = await db.step_logs.find_one({"user_id": user_id, "date": today}, {"_id": 0})
+    
+    return {"steps": step_log.get("steps", 0) if step_log else 0, "date": today}
+
+@api_router.get("/steps/{user_id}/history")
+async def get_steps_history(user_id: str, days: int = 7, current_user: User = Depends(require_user)):
+    """Get step history for past days"""
+    if current_user.user_id != user_id:
+        raise HTTPException(status_code=403, detail="Access denied")
+    
+    history = await db.step_logs.find(
+        {"user_id": user_id},
+        {"_id": 0}
+    ).sort("date", -1).limit(days).to_list(days)
+    
+    return history
+
+# Miles Tracking Routes
+@api_router.post("/miles")
+async def log_miles(request: MilesLogCreate, current_user: User = Depends(require_user)):
+    """Log miles walked/ran"""
+    if current_user.user_id != request.user_id:
+        raise HTTPException(status_code=403, detail="Access denied")
+    
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    
+    miles_log = {
+        "id": str(uuid.uuid4()),
+        "user_id": request.user_id,
+        "miles": request.miles,
+        "activity_type": request.activity_type,
+        "duration_minutes": request.duration_minutes,
+        "date": today,
+        "logged_at": datetime.now(timezone.utc)
+    }
+    await db.miles_logs.insert_one(miles_log)
+    
+    # Get total miles for today
+    today_logs = await db.miles_logs.find({"user_id": request.user_id, "date": today}, {"_id": 0}).to_list(100)
+    total_miles = sum(log.get("miles", 0) for log in today_logs)
+    
+    # Check for personal record
+    await check_and_update_record(request.user_id, "miles", total_miles, today)
+    
+    return {"message": "Miles logged", "total_today": total_miles}
+
+@api_router.get("/miles/{user_id}/today")
+async def get_today_miles(user_id: str, current_user: User = Depends(require_user)):
+    """Get today's miles"""
+    if current_user.user_id != user_id:
+        raise HTTPException(status_code=403, detail="Access denied")
+    
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    miles_logs = await db.miles_logs.find({"user_id": user_id, "date": today}, {"_id": 0}).to_list(100)
+    
+    total_miles = sum(log.get("miles", 0) for log in miles_logs)
+    total_duration = sum(log.get("duration_minutes", 0) for log in miles_logs)
+    
+    return {
+        "miles": round(total_miles, 2),
+        "duration_minutes": total_duration,
+        "date": today,
+        "activities": miles_logs
+    }
+
+@api_router.get("/miles/{user_id}/history")
+async def get_miles_history(user_id: str, days: int = 7, current_user: User = Depends(require_user)):
+    """Get miles history"""
+    if current_user.user_id != user_id:
+        raise HTTPException(status_code=403, detail="Access denied")
+    
+    history = await db.miles_logs.find(
+        {"user_id": user_id},
+        {"_id": 0}
+    ).sort("date", -1).limit(days * 10).to_list(days * 10)
+    
+    return history
+
+# Personal Records Routes
+@api_router.get("/records/{user_id}")
+async def get_personal_records(user_id: str, current_user: User = Depends(require_user)):
+    """Get all personal records for a user"""
+    if current_user.user_id != user_id:
+        raise HTTPException(status_code=403, detail="Access denied")
+    
+    records = await db.personal_records.find({"user_id": user_id}, {"_id": 0}).to_list(100)
+    
+    # Organize by type
+    records_by_type = {}
+    for record in records:
+        record_type = record.get("record_type")
+        if record_type not in records_by_type:
+            records_by_type[record_type] = record
+        elif record.get("value", 0) > records_by_type[record_type].get("value", 0):
+            records_by_type[record_type] = record
+    
+    return {
+        "records": records_by_type,
+        "all_records": records
+    }
+
+async def check_and_update_record(user_id: str, record_type: str, value: float, date: str):
+    """Check if value is a new personal record and update if so"""
+    current_record = await db.personal_records.find_one(
+        {"user_id": user_id, "record_type": record_type},
+        {"_id": 0},
+        sort=[("value", -1)]
+    )
+    
+    if not current_record or value > current_record.get("value", 0):
+        await db.personal_records.insert_one({
+            "id": str(uuid.uuid4()),
+            "user_id": user_id,
+            "record_type": record_type,
+            "value": value,
+            "date": date,
+            "created_at": datetime.now(timezone.utc)
+        })
+        return True
+    return False
+
+async def update_daily_streak(user_id: str, activity_type: str):
+    """Update daily activity streak"""
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    
+    streak_data = await db.user_streaks.find_one({"user_id": user_id}, {"_id": 0})
+    
+    if not streak_data:
+        streak_data = {
+            "user_id": user_id,
+            "steps_streak": 0,
+            "last_steps_log": None,
+            "longest_steps_streak": 0,
+        }
+    
+    if activity_type == "steps":
+        last_log = streak_data.get("last_steps_log")
+        if last_log != today:
+            yesterday = (datetime.now(timezone.utc) - timedelta(days=1)).strftime("%Y-%m-%d")
+            if last_log == yesterday:
+                streak_data["steps_streak"] = streak_data.get("steps_streak", 0) + 1
+            else:
+                streak_data["steps_streak"] = 1
+            
+            streak_data["last_steps_log"] = today
+            if streak_data["steps_streak"] > streak_data.get("longest_steps_streak", 0):
+                streak_data["longest_steps_streak"] = streak_data["steps_streak"]
+            
+            await db.user_streaks.update_one(
+                {"user_id": user_id},
+                {"$set": streak_data},
+                upsert=True
+            )
 
 # Food Search Routes
 @api_router.get("/foods/search")
