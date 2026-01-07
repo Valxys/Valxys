@@ -65,7 +65,7 @@ export default function Login() {
   };
 
   const processSessionId = async (sessionId: string) => {
-    const response = await axios.post(`${API_URL}/auth/exchange-session`, {
+    const response = await axios.post(`${API_URL}/auth/session`, {
       session_id: sessionId,
     });
 
