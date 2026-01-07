@@ -246,7 +246,7 @@ export default function Profile() {
         </View>
 
         <View style={styles.section}>
-          <TouchableOpacity style={styles.menuItem}>
+          <TouchableOpacity style={styles.menuItem} onPress={() => setShowSettingsModal(true)}>
             <Ionicons name="settings-outline" size={24} color="#666" />
             <Text style={styles.menuText}>Settings</Text>
             <Ionicons name="chevron-forward" size={24} color="#ccc" />
@@ -270,7 +270,92 @@ export default function Profile() {
             <Ionicons name="chevron-forward" size={24} color="#ccc" />
           </TouchableOpacity>
         </View>
+
+        {/* Danger Zone */}
+        <View style={[styles.section, styles.dangerSection]}>
+          <Text style={styles.sectionTitle}>Account Management</Text>
+          
+          {(user?.subscription_type === 'monthly' || user?.subscription_type === 'yearly' || user?.subscription_type === 'trial') && (
+            <TouchableOpacity 
+              style={[styles.menuItem, styles.dangerItem]} 
+              onPress={handleCancelMembership}
+              disabled={loading}
+            >
+              <Ionicons name="card-outline" size={24} color="#FF9800" />
+              <Text style={[styles.menuText, { color: '#FF9800' }]}>Cancel Membership</Text>
+              {loading ? <ActivityIndicator color="#FF9800" /> : <Ionicons name="chevron-forward" size={24} color="#FF9800" />}
+            </TouchableOpacity>
+          )}
+
+          <TouchableOpacity 
+            style={[styles.menuItem, styles.dangerItem]} 
+            onPress={handleDeleteAccount}
+            disabled={loading}
+          >
+            <Ionicons name="trash-outline" size={24} color="#f44336" />
+            <Text style={[styles.menuText, { color: '#f44336' }]}>Delete Account</Text>
+            {loading ? <ActivityIndicator color="#f44336" /> : <Ionicons name="chevron-forward" size={24} color="#f44336" />}
+          </TouchableOpacity>
+        </View>
       </ScrollView>
+
+      {/* Settings Modal */}
+      <Modal
+        isVisible={showSettingsModal}
+        onBackdropPress={() => setShowSettingsModal(false)}
+        style={styles.modal}
+      >
+        <View style={styles.modalContent}>
+          <Text style={styles.modalTitle}>Settings</Text>
+          
+          <TouchableOpacity style={styles.settingsItem}>
+            <Ionicons name="notifications-outline" size={24} color="#666" />
+            <Text style={styles.settingsText}>Notification Preferences</Text>
+          </TouchableOpacity>
+          
+          <TouchableOpacity style={styles.settingsItem}>
+            <Ionicons name="flag-outline" size={24} color="#666" />
+            <Text style={styles.settingsText}>Goals & Targets</Text>
+          </TouchableOpacity>
+          
+          <TouchableOpacity style={styles.settingsItem}>
+            <Ionicons name="color-palette-outline" size={24} color="#666" />
+            <Text style={styles.settingsText}>Theme</Text>
+          </TouchableOpacity>
+          
+          <TouchableOpacity style={styles.settingsItem}>
+            <Ionicons name="language-outline" size={24} color="#666" />
+            <Text style={styles.settingsText}>Language</Text>
+          </TouchableOpacity>
+
+          <View style={styles.settingsDivider} />
+          
+          {(user?.subscription_type === 'monthly' || user?.subscription_type === 'yearly' || user?.subscription_type === 'trial') && (
+            <TouchableOpacity 
+              style={[styles.settingsItem, { borderColor: '#FF9800' }]} 
+              onPress={() => { setShowSettingsModal(false); handleCancelMembership(); }}
+            >
+              <Ionicons name="card-outline" size={24} color="#FF9800" />
+              <Text style={[styles.settingsText, { color: '#FF9800' }]}>Cancel Membership</Text>
+            </TouchableOpacity>
+          )}
+
+          <TouchableOpacity 
+            style={[styles.settingsItem, { borderColor: '#f44336' }]} 
+            onPress={() => { setShowSettingsModal(false); handleDeleteAccount(); }}
+          >
+            <Ionicons name="trash-outline" size={24} color="#f44336" />
+            <Text style={[styles.settingsText, { color: '#f44336' }]}>Delete Account</Text>
+          </TouchableOpacity>
+          
+          <TouchableOpacity
+            style={styles.closeButton}
+            onPress={() => setShowSettingsModal(false)}
+          >
+            <Text style={styles.closeButtonText}>Close</Text>
+          </TouchableOpacity>
+        </View>
+      </Modal>
 
       {/* Subscription Modal */}
       <Modal
