@@ -125,22 +125,14 @@ export default function Login() {
   const handleGoogleSignIn = async () => {
     setGoogleLoading(true);
     try {
-      // Get the current URL for redirect
-      const currentUrl = Platform.OS === 'web' && typeof window !== 'undefined'
-        ? window.location.origin + window.location.pathname
-        : Linking.createURL('/');
+      // Use Linking to create a proper redirect URL (works in both web and mobile)
+      const redirectUrl = Linking.createURL('/(auth)/login');
       
       // Emergent Auth URL
-      const authUrl = `${AUTH_URL}/?redirect=${encodeURIComponent(currentUrl)}`;
+      const authUrl = `${AUTH_URL}/?redirect=${encodeURIComponent(redirectUrl)}`;
       
-      if (Platform.OS === 'web') {
-        // On web, redirect directly
-        window.location.href = authUrl;
-        return;
-      }
-      
-      // On mobile, use WebBrowser
-      const result = await WebBrowser.openAuthSessionAsync(authUrl, currentUrl);
+      // Use WebBrowser for all platforms
+      const result = await WebBrowser.openAuthSessionAsync(authUrl, redirectUrl);
 
       if (result.type === 'success' && result.url) {
         // Parse session_id from both hash and query params
