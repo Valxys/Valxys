@@ -23,6 +23,7 @@ const SUPPORT_EMAIL = 'lyfecalorie@gmail.com';
 export default function Profile() {
   const router = useRouter();
   const [user, setUser] = useState<any>(null);
+  const [isGuest, setIsGuest] = useState(false);
   const [showSubscriptionModal, setShowSubscriptionModal] = useState(false);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [showHelpModal, setShowHelpModal] = useState(false);
@@ -36,8 +37,11 @@ export default function Profile() {
   const loadUser = async () => {
     try {
       const userData = await AsyncStorage.getItem('user');
+      const guestMode = await AsyncStorage.getItem('guest_mode');
       if (userData) {
-        setUser(JSON.parse(userData));
+        const parsedUser = JSON.parse(userData);
+        setUser(parsedUser);
+        setIsGuest(parsedUser.is_guest === true || guestMode === 'true');
       }
     } catch (error) {
       console.error('Error loading user:', error);
@@ -46,6 +50,24 @@ export default function Profile() {
 
   const getAuthToken = async () => {
     return await AsyncStorage.getItem('session_token');
+  };
+
+  const promptSignUp = () => {
+    Alert.alert(
+      'Sign Up Required',
+      'Create a free account to access this feature.',
+      [
+        { text: 'Later', style: 'cancel' },
+        { 
+          text: 'Sign Up', 
+          onPress: async () => {
+            await AsyncStorage.removeItem('guest_mode');
+            await AsyncStorage.removeItem('user');
+            router.replace('/(auth)/register');
+          }
+        }
+      ]
+    );
   };
 
   const handleLogout = async () => {
@@ -57,6 +79,7 @@ export default function Profile() {
         onPress: async () => {
           await AsyncStorage.removeItem('user');
           await AsyncStorage.removeItem('session_token');
+          await AsyncStorage.removeItem('guest_mode');
           router.replace('/(auth)/login');
         },
       },
@@ -64,6 +87,11 @@ export default function Profile() {
   };
 
   const handleCancelMembership = async () => {
+    if (isGuest) {
+      promptSignUp();
+      return;
+    }
+
     if (user?.subscription_type === 'free' || !user?.subscription_type) {
       Alert.alert('Info', 'You don\'t have an active subscription to cancel.');
       return;
@@ -81,6 +109,12 @@ export default function Profile() {
             setLoading(true);
             try {
               const token = await getAuthToken();
+              if (!token) {
+                Alert.alert('Error', 'Session expired. Please login again.');
+                router.replace('/(auth)/login');
+                return;
+              }
+              
               await axios.post(`${API_URL}/subscription/cancel`, {}, {
                 headers: { Authorization: `Bearer ${token}` }
               });
@@ -89,9 +123,10 @@ export default function Profile() {
               setUser(updatedUser);
               await AsyncStorage.setItem('user', JSON.stringify(updatedUser));
               
-              Alert.alert('Success', 'Your subscription has been cancelled. You will retain access until the end of your billing period.');
+              Alert.alert('Success', 'Your subscription has been cancelled successfully.');
             } catch (error: any) {
-              Alert.alert('Error', error.response?.data?.detail || 'Failed to cancel subscription');
+              console.error('Cancel subscription error:', error);
+              Alert.alert('Error', error.response?.data?.detail || 'Failed to cancel subscription. Please try again.');
             } finally {
               setLoading(false);
             }
@@ -102,6 +137,25 @@ export default function Profile() {
   };
 
   const handleDeleteAccount = async () => {
+    if (isGuest) {
+      // For guests, just clear local data and go to login
+      Alert.alert(
+        'Leave Guest Mode',
+        'Do you want to exit guest mode and return to the login screen?',
+        [
+          { text: 'Stay', style: 'cancel' },
+          {
+            text: 'Exit',
+            onPress: async () => {
+              await AsyncStorage.clear();
+              router.replace('/(auth)/login');
+            },
+          },
+        ]
+      );
+      return;
+    }
+
     Alert.alert(
       'Delete Account',
       'Are you absolutely sure you want to delete your account? This action is PERMANENT and cannot be undone. All your data including food logs, exercise history, and settings will be deleted forever.',
@@ -114,7 +168,7 @@ export default function Profile() {
             // Second confirmation for safety
             Alert.alert(
               'Final Confirmation',
-              'This is your last chance. Type "DELETE" in your mind and tap confirm if you really want to delete your account permanently.',
+              'This is your last chance. Tap "Confirm Delete" to permanently delete your account and all data.',
               [
                 { text: 'Keep Account', style: 'cancel' },
                 {
@@ -124,6 +178,12 @@ export default function Profile() {
                     setLoading(true);
                     try {
                       const token = await getAuthToken();
+                      if (!token) {
+                        Alert.alert('Error', 'Session expired. Please login again.');
+                        router.replace('/(auth)/login');
+                        return;
+                      }
+                      
                       await axios.delete(`${API_URL}/account/delete`, {
                         headers: { Authorization: `Bearer ${token}` }
                       });
@@ -133,7 +193,8 @@ export default function Profile() {
                         { text: 'OK', onPress: () => router.replace('/(auth)/login') }
                       ]);
                     } catch (error: any) {
-                      Alert.alert('Error', error.response?.data?.detail || 'Failed to delete account');
+                      console.error('Delete account error:', error);
+                      Alert.alert('Error', error.response?.data?.detail || 'Failed to delete account. Please try again.');
                     } finally {
                       setLoading(false);
                     }
