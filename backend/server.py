@@ -1924,7 +1924,17 @@ async def create_weight_log(log: WeightLogCreate, current_user: User = Depends(r
     # Check if this is a new personal best (lowest weight)
     await check_weight_record(log.user_id, weight_kg, today)
     
-    return log_obj
+    # Return serializable version
+    return {
+        "id": log_obj["id"],
+        "user_id": log_obj["user_id"],
+        "weight_kg": log_obj["weight_kg"],
+        "weight_lbs": log_obj["weight_lbs"],
+        "bmi": log_obj["bmi"],
+        "notes": log_obj["notes"],
+        "date": log_obj["date"],
+        "logged_at": log_obj["logged_at"].isoformat()
+    }
 
 async def update_weight_streak(user_id: str):
     """Update weight logging streak"""
