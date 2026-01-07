@@ -253,19 +253,50 @@ export default function Profile() {
   };
 
   const handleLogout = async () => {
-    Alert.alert('Logout', 'Are you sure you want to logout?', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Logout',
-        style: 'destructive',
-        onPress: async () => {
-          await AsyncStorage.removeItem('user');
-          await AsyncStorage.removeItem('session_token');
-          await AsyncStorage.removeItem('guest_mode');
-          router.replace('/(auth)/login');
+    if (isGuest) {
+      // Guest mode - offer to sign up or exit
+      Alert.alert(
+        'Exit Guest Mode',
+        'Would you like to create an account to save your data, or exit to login?',
+        [
+          { text: 'Cancel', style: 'cancel' },
+          {
+            text: 'Sign Up',
+            onPress: async () => {
+              await AsyncStorage.removeItem('user');
+              await AsyncStorage.removeItem('session_token');
+              await AsyncStorage.removeItem('guest_mode');
+              router.replace('/(auth)/register');
+            },
+          },
+          {
+            text: 'Exit',
+            style: 'destructive',
+            onPress: async () => {
+              await AsyncStorage.removeItem('user');
+              await AsyncStorage.removeItem('session_token');
+              await AsyncStorage.removeItem('guest_mode');
+              router.replace('/(auth)/login');
+            },
+          },
+        ]
+      );
+    } else {
+      // Regular user logout
+      Alert.alert('Logout', 'Are you sure you want to logout?', [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Logout',
+          style: 'destructive',
+          onPress: async () => {
+            await AsyncStorage.removeItem('user');
+            await AsyncStorage.removeItem('session_token');
+            await AsyncStorage.removeItem('guest_mode');
+            router.replace('/(auth)/login');
+          },
         },
-      },
-    ]);
+      ]);
+    }
   };
 
   const handleCancelMembership = async () => {
