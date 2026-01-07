@@ -147,6 +147,10 @@ export default function Profile() {
     );
   };
 
+  const handleEmailSupport = () => {
+    RNLinking.openURL(`mailto:${SUPPORT_EMAIL}?subject=Lyfe%20App%20Support%20Request`);
+  };
+
   const handleSubscribe = async (type: string) => {
     if (!user) return;
 
