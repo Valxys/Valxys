@@ -52,6 +52,7 @@ export default function Profile() {
   const router = useRouter();
   const [user, setUser] = useState<any>(null);
   const [isGuest, setIsGuest] = useState(false);
+  const [profilePicture, setProfilePicture] = useState<string | null>(null);
   const [showSubscriptionModal, setShowSubscriptionModal] = useState(false);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [showHelpModal, setShowHelpModal] = useState(false);
@@ -94,6 +95,10 @@ export default function Profile() {
         const parsedUser = JSON.parse(userData);
         setUser(parsedUser);
         setIsGuest(parsedUser.is_guest === true || guestMode === 'true');
+        // Load profile picture if exists
+        if (parsedUser.picture) {
+          setProfilePicture(parsedUser.picture);
+        }
       }
     } catch (error) {
       console.error('Error loading user:', error);
