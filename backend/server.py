@@ -2619,6 +2619,24 @@ async def get_ai_chat_history(user_id: str, chat_type: str = None, limit: int = 
 # Include the router in the main app
 app.include_router(api_router)
 
+# Health check endpoint (no auth required)
+@app.get("/api/health")
+async def health_check():
+    """Health check endpoint for deployment verification"""
+    try:
+        # Check MongoDB connection
+        await db.command("ping")
+        db_status = "connected"
+    except Exception as e:
+        db_status = f"error: {str(e)}"
+    
+    return {
+        "status": "healthy",
+        "service": "Lyfe Calorie Tracker API",
+        "database": db_status,
+        "timestamp": datetime.now(timezone.utc).isoformat()
+    }
+
 app.add_middleware(
     CORSMiddleware,
     allow_credentials=True,
