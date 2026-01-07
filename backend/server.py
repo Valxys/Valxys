@@ -2327,10 +2327,9 @@ IMPORTANT: Respond in this EXACT JSON format:
         
         image_content = ImageContent(image_base64=image_data)
         
-        user_message = UserMessage(
-            text=f"Analyze this {request.meal_type} and identify all foods with their nutritional content.",
-            image_content=image_content
-        )
+        # Create user message with image
+        user_message = UserMessage(text=f"Analyze this {request.meal_type} and identify all foods with their nutritional content.")
+        user_message.image_content = image_content
         
         response = await chat.send_message(user_message)
         
