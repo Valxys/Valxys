@@ -775,4 +775,97 @@ const styles = StyleSheet.create({
     backgroundColor: '#e0e0e0',
     marginVertical: 15,
   },
+  // Help & Support styles
+  helpSection: {
+    alignItems: 'center',
+    padding: 20,
+  },
+  helpTitle: {
+    fontSize: 20,
+    fontWeight: 'bold',
+    color: '#333',
+    marginBottom: 10,
+  },
+  helpText: {
+    fontSize: 14,
+    color: '#666',
+    textAlign: 'center',
+    marginBottom: 15,
+    lineHeight: 20,
+  },
+  emailText: {
+    fontSize: 16,
+    color: '#2196F3',
+    fontWeight: '600',
+    marginBottom: 15,
+  },
+  emailButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#2196F3',
+    paddingHorizontal: 25,
+    paddingVertical: 12,
+    borderRadius: 25,
+    gap: 10,
+  },
+  emailButtonText: {
+    color: '#fff',
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  helpDivider: {
+    height: 1,
+    backgroundColor: '#e0e0e0',
+    marginVertical: 20,
+  },
+  faqSection: {
+    padding: 10,
+  },
+  faqTitle: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: '#333',
+    marginBottom: 15,
+  },
+  faqItem: {
+    marginBottom: 15,
+  },
+  faqQuestion: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#333',
+    marginBottom: 5,
+  },
+  faqAnswer: {
+    fontSize: 13,
+    color: '#666',
+    lineHeight: 18,
+  },
+  // Terms & Privacy styles
+  termsSection: {
+    marginBottom: 25,
+  },
+  termsSectionTitle: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: '#2196F3',
+    marginBottom: 15,
+  },
+  termsText: {
+    fontSize: 14,
+    color: '#555',
+    marginBottom: 10,
+    lineHeight: 20,
+  },
+  termsBold: {
+    fontWeight: '600',
+    color: '#333',
+  },
+  termsFooter: {
+    fontSize: 12,
+    color: '#999',
+    textAlign: 'center',
+    marginTop: 10,
+    marginBottom: 20,
+  },
 });
