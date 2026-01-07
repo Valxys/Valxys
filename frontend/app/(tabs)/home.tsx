@@ -288,6 +288,37 @@ export default function Home() {
           )}
         </View>
 
+        {/* Quick Actions */}
+        <View style={styles.quickActionsContainer}>
+          <Text style={styles.quickActionsTitle}>Quick Actions</Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.quickActionsScroll}>
+            <TouchableOpacity style={[styles.quickAction, { backgroundColor: '#4CAF50' }]} onPress={() => router.push('/(tabs)/scanner')}>
+              <Ionicons name="camera" size={24} color="#fff" />
+              <Text style={styles.quickActionText}>Scan Meal</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={[styles.quickAction, { backgroundColor: '#2196F3' }]} onPress={() => router.push('/(tabs)/ai-chat')}>
+              <Ionicons name="chatbubbles" size={24} color="#fff" />
+              <Text style={styles.quickActionText}>AI Chat</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={[styles.quickAction, { backgroundColor: '#00BCD4' }]} onPress={() => router.push('/(tabs)/water')}>
+              <Ionicons name="water" size={24} color="#fff" />
+              <Text style={styles.quickActionText}>Water</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={[styles.quickAction, { backgroundColor: '#FF9800' }]} onPress={() => router.push('/(tabs)/weight')}>
+              <Ionicons name="scale" size={24} color="#fff" />
+              <Text style={styles.quickActionText}>Weight</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={[styles.quickAction, { backgroundColor: '#9C27B0' }]} onPress={() => router.push('/(tabs)/activity')}>
+              <Ionicons name="footsteps" size={24} color="#fff" />
+              <Text style={styles.quickActionText}>Activity</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={[styles.quickAction, { backgroundColor: '#f44336' }]} onPress={() => router.push('/(tabs)/exercise')}>
+              <Ionicons name="fitness" size={24} color="#fff" />
+              <Text style={styles.quickActionText}>Exercise</Text>
+            </TouchableOpacity>
+          </ScrollView>
+        </View>
+
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Add Food</Text>
           <View style={styles.searchContainer}>
