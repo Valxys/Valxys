@@ -2006,7 +2006,7 @@ async def get_weight_summary(user_id: str, current_user: User = Depends(require_
             "goal_weight": profile.get("goal_weight_kg") if profile else None,
             "total_lost": 0,
             "to_goal": None,
-            "progress_percent": 0,
+            "progress_percentage": 0,
             "bmi": None,
             "trend": "no_data"
         }
