@@ -42,18 +42,24 @@ export default function Login() {
   }, []);
 
   const checkForSessionId = async () => {
-    // Check URL hash for session_id (web redirect flow)
-    if (Platform.OS === 'web' && typeof window !== 'undefined') {
-      const hash = window.location.hash;
-      if (hash && hash.includes('session_id=')) {
-        const hashParams = new URLSearchParams(hash.substring(1));
-        const sessionId = hashParams.get('session_id');
+    // Check URL for session_id (web redirect flow)
+    // Use Linking to get the URL safely without cross-origin issues
+    try {
+      const url = await Linking.getInitialURL();
+      if (url) {
+        const parsedUrl = new URL(url);
+        let sessionId = parsedUrl.searchParams.get('session_id');
+        
+        // Also check hash fragment
+        if (!sessionId && parsedUrl.hash) {
+          const hashParams = new URLSearchParams(parsedUrl.hash.substring(1));
+          sessionId = hashParams.get('session_id');
+        }
+        
         if (sessionId) {
           setGoogleLoading(true);
           try {
             await processSessionId(sessionId);
-            // Clear the hash from URL
-            window.history.replaceState(null, '', window.location.pathname);
           } catch (error) {
             console.error('Session exchange error:', error);
           } finally {
@@ -61,6 +67,9 @@ export default function Login() {
           }
         }
       }
+    } catch (error) {
+      // Silently ignore cross-origin errors
+      console.log('Could not check initial URL:', error);
     }
   };
 
