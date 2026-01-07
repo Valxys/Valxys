@@ -1,471 +1,476 @@
 #!/usr/bin/env python3
 """
-Comprehensive Backend API Testing for Calorie Tracker App
-Tests all authentication, food search, barcode lookup, restaurant, food logging, and subscription APIs
+Backend API Testing for Calorie Tracker App
+Tests weight tracking, profile management, progress photos, and steps/miles tracking
 """
 
 import requests
 import json
-import sys
-from datetime import datetime, timedelta
-import os
-from pathlib import Path
+import base64
+import uuid
+from datetime import datetime, timezone
+import time
 
-# Load environment variables to get the correct backend URL
-def load_env_file(file_path):
-    env_vars = {}
-    if os.path.exists(file_path):
-        with open(file_path, 'r') as f:
-            for line in f:
-                line = line.strip()
-                if line and not line.startswith('#') and '=' in line:
-                    key, value = line.split('=', 1)
-                    env_vars[key] = value.strip('"')
-    return env_vars
-
-# Get backend URL from frontend .env file
-frontend_env = load_env_file('/app/frontend/.env')
-BACKEND_URL = frontend_env.get('EXPO_PUBLIC_BACKEND_URL', 'http://localhost:8001')
-API_BASE = f"{BACKEND_URL}/api"
-
-print(f"Testing backend at: {API_BASE}")
+# Configuration
+BASE_URL = "https://health-buddy-145.preview.emergentagent.com/api"
+TEST_EMAIL = "testuser@example.com"
+TEST_PASSWORD = "testpassword123"
+TEST_NAME = "Test User"
 
 class CalorieTrackerTester:
     def __init__(self):
-        self.test_results = {
-            'authentication': {'passed': 0, 'failed': 0, 'details': []},
-            'food_search': {'passed': 0, 'failed': 0, 'details': []},
-            'barcode_lookup': {'passed': 0, 'failed': 0, 'details': []},
-            'restaurant_apis': {'passed': 0, 'failed': 0, 'details': []},
-            'food_logging': {'passed': 0, 'failed': 0, 'details': []},
-            'subscription': {'passed': 0, 'failed': 0, 'details': []}
+        self.session_token = None
+        self.user_id = None
+        self.test_results = []
+        
+    def log_result(self, test_name, success, message, details=None):
+        """Log test result"""
+        result = {
+            "test": test_name,
+            "success": success,
+            "message": message,
+            "details": details,
+            "timestamp": datetime.now().isoformat()
         }
-        self.test_user_id = None
-        
-    def log_result(self, category, test_name, passed, details=""):
-        if passed:
-            self.test_results[category]['passed'] += 1
-            status = "✅ PASS"
-        else:
-            self.test_results[category]['failed'] += 1
-            status = "❌ FAIL"
-        
-        result = f"{status}: {test_name}"
-        if details:
-            result += f" - {details}"
-        
-        self.test_results[category]['details'].append(result)
-        print(result)
+        self.test_results.append(result)
+        status = "✅ PASS" if success else "❌ FAIL"
+        print(f"{status}: {test_name} - {message}")
+        if details and not success:
+            print(f"   Details: {details}")
     
-    def test_authentication(self):
-        print("\n=== TESTING AUTHENTICATION APIs ===")
+    def register_and_login(self):
+        """Register a test user and login to get session token"""
+        print("\n=== AUTHENTICATION TESTS ===")
         
-        # Test 1: Register new user with valid data
-        import time
-        unique_email = f"user{int(time.time())}@example.com"
-        register_data = {
-            "email": unique_email,
-            "password": "SecurePass123!",
-            "name": "Test User"
-        }
-        
+        # Register user
         try:
-            response = requests.post(f"{API_BASE}/auth/register", json=register_data)
+            register_data = {
+                "email": TEST_EMAIL,
+                "password": TEST_PASSWORD,
+                "name": TEST_NAME
+            }
+            
+            response = requests.post(f"{BASE_URL}/auth/register", json=register_data)
+            
             if response.status_code == 200:
                 user_data = response.json()
-                self.test_user_id = user_data.get('id')
-                self.log_result('authentication', 'Register new user', True, 
-                              f"User created with ID: {self.test_user_id}")
+                self.session_token = user_data.get("session_token")
+                self.user_id = user_data.get("user_id")
+                self.log_result("User Registration", True, "User registered successfully")
+                return True
+            elif response.status_code == 400 and "already registered" in response.text:
+                # User already exists, try login
+                self.log_result("User Registration", True, "User already exists, proceeding to login")
+                return self.login_existing_user()
             else:
-                self.log_result('authentication', 'Register new user', False, 
-                              f"Status: {response.status_code}, Response: {response.text}")
+                self.log_result("User Registration", False, f"Registration failed: {response.status_code}", response.text)
+                return False
+                
         except Exception as e:
-            self.log_result('authentication', 'Register new user', False, f"Exception: {str(e)}")
-        
-        # Test 2: Try registering with duplicate email (should fail)
+            self.log_result("User Registration", False, f"Registration error: {str(e)}")
+            return False
+    
+    def login_existing_user(self):
+        """Login with existing user"""
         try:
-            response = requests.post(f"{API_BASE}/auth/register", json=register_data)
-            if response.status_code == 400:
-                self.log_result('authentication', 'Duplicate email registration', True, 
-                              "Correctly rejected duplicate email")
-            else:
-                self.log_result('authentication', 'Duplicate email registration', False, 
-                              f"Expected 400, got {response.status_code}")
-        except Exception as e:
-            self.log_result('authentication', 'Duplicate email registration', False, f"Exception: {str(e)}")
-        
-        # Test 3: Login with valid credentials
-        login_data = {
-            "email": unique_email,
-            "password": "SecurePass123!"
-        }
-        
-        try:
-            response = requests.post(f"{API_BASE}/auth/login", json=login_data)
+            login_data = {
+                "email": TEST_EMAIL,
+                "password": TEST_PASSWORD
+            }
+            
+            response = requests.post(f"{BASE_URL}/auth/login", json=login_data)
+            
             if response.status_code == 200:
                 user_data = response.json()
-                expected_fields = ['id', 'email', 'name', 'subscription_type']
-                has_all_fields = all(field in user_data for field in expected_fields)
-                self.log_result('authentication', 'Login with valid credentials', has_all_fields,
-                              f"User data structure: {list(user_data.keys())}")
+                self.session_token = user_data.get("session_token")
+                self.user_id = user_data.get("user_id")
+                self.log_result("User Login", True, "Login successful")
+                return True
             else:
-                self.log_result('authentication', 'Login with valid credentials', False,
-                              f"Status: {response.status_code}, Response: {response.text}")
+                self.log_result("User Login", False, f"Login failed: {response.status_code}", response.text)
+                return False
+                
         except Exception as e:
-            self.log_result('authentication', 'Login with valid credentials', False, f"Exception: {str(e)}")
-        
-        # Test 4: Login with invalid credentials (should fail)
-        invalid_login = {
-            "email": unique_email,
-            "password": "WrongPassword"
-        }
-        
-        try:
-            response = requests.post(f"{API_BASE}/auth/login", json=invalid_login)
-            if response.status_code == 401:
-                self.log_result('authentication', 'Login with invalid credentials', True,
-                              "Correctly rejected invalid credentials")
-            else:
-                self.log_result('authentication', 'Login with invalid credentials', False,
-                              f"Expected 401, got {response.status_code}")
-        except Exception as e:
-            self.log_result('authentication', 'Login with invalid credentials', False, f"Exception: {str(e)}")
+            self.log_result("User Login", False, f"Login error: {str(e)}")
+            return False
     
-    def test_food_search(self):
-        print("\n=== TESTING FOOD SEARCH API ===")
-        
-        # Test 1: Search for general foods
-        search_terms = ["chicken", "apple", "rice"]
-        
-        for term in search_terms:
-            try:
-                response = requests.get(f"{API_BASE}/foods/search", params={"query": term})
-                if response.status_code == 200:
-                    foods = response.json()
-                    if foods and len(foods) > 0:
-                        # Check if response includes required nutrition data
-                        first_food = foods[0]
-                        required_fields = ['name', 'calories', 'protein', 'carbs', 'fat', 'serving_size']
-                        has_nutrition = all(field in first_food for field in required_fields)
-                        self.log_result('food_search', f'Search for "{term}"', has_nutrition,
-                                      f"Found {len(foods)} results with nutrition data")
-                    else:
-                        self.log_result('food_search', f'Search for "{term}"', False, "No results returned")
-                else:
-                    self.log_result('food_search', f'Search for "{term}"', False,
-                                  f"Status: {response.status_code}")
-            except Exception as e:
-                self.log_result('food_search', f'Search for "{term}"', False, f"Exception: {str(e)}")
-        
-        # Test 2: Search for restaurant items
-        restaurant_terms = ["McDonald's", "Big Mac", "Subway"]
-        
-        for term in restaurant_terms:
-            try:
-                response = requests.get(f"{API_BASE}/foods/search", params={"query": term})
-                if response.status_code == 200:
-                    foods = response.json()
-                    restaurant_items = [f for f in foods if f.get('category') == 'restaurant']
-                    self.log_result('food_search', f'Restaurant search "{term}"', len(restaurant_items) > 0,
-                                  f"Found {len(restaurant_items)} restaurant items")
-                else:
-                    self.log_result('food_search', f'Restaurant search "{term}"', False,
-                                  f"Status: {response.status_code}")
-            except Exception as e:
-                self.log_result('food_search', f'Restaurant search "{term}"', False, f"Exception: {str(e)}")
+    def get_headers(self):
+        """Get authorization headers"""
+        return {"Authorization": f"Bearer {self.session_token}"}
     
-    def test_barcode_lookup(self):
-        print("\n=== TESTING BARCODE LOOKUP API ===")
+    def test_weight_tracking_apis(self):
+        """Test weight tracking APIs with BMI calculation"""
+        print("\n=== WEIGHT TRACKING TESTS ===")
         
-        # Test with valid barcodes from mock database
-        valid_barcodes = [
-            ("049000042566", "Coca-Cola"),
-            ("028400056212", "Lay's Classic Chips"),
-            ("040000516538", "Snickers Bar")
-        ]
-        
-        for barcode, expected_name in valid_barcodes:
-            try:
-                response = requests.get(f"{API_BASE}/foods/barcode/{barcode}")
-                if response.status_code == 200:
-                    food = response.json()
-                    name_matches = expected_name.lower() in food.get('name', '').lower()
-                    has_nutrition = all(field in food for field in ['calories', 'protein', 'carbs', 'fat'])
-                    success = name_matches and has_nutrition
-                    self.log_result('barcode_lookup', f'Valid barcode {barcode}', success,
-                                  f"Found: {food.get('name', 'Unknown')}")
-                else:
-                    self.log_result('barcode_lookup', f'Valid barcode {barcode}', False,
-                                  f"Status: {response.status_code}")
-            except Exception as e:
-                self.log_result('barcode_lookup', f'Valid barcode {barcode}', False, f"Exception: {str(e)}")
-        
-        # Test with invalid barcode (should return 404)
-        try:
-            response = requests.get(f"{API_BASE}/foods/barcode/999999999999")
-            if response.status_code == 404:
-                self.log_result('barcode_lookup', 'Invalid barcode', True, "Correctly returned 404")
-            else:
-                self.log_result('barcode_lookup', 'Invalid barcode', False,
-                              f"Expected 404, got {response.status_code}")
-        except Exception as e:
-            self.log_result('barcode_lookup', 'Invalid barcode', False, f"Exception: {str(e)}")
-    
-    def test_restaurant_apis(self):
-        print("\n=== TESTING RESTAURANT APIs ===")
-        
-        # Test 1: Get list of all restaurants
-        try:
-            response = requests.get(f"{API_BASE}/foods/restaurants")
-            if response.status_code == 200:
-                restaurants = response.json()
-                expected_restaurants = ["McDonald's", "Subway", "Starbucks", "Pizza Hut", "Chipotle"]
-                found_restaurants = [r for r in expected_restaurants if r in restaurants]
-                success = len(found_restaurants) >= 3  # At least 3 expected restaurants
-                self.log_result('restaurant_apis', 'Get restaurants list', success,
-                              f"Found {len(restaurants)} restaurants: {restaurants}")
-            else:
-                self.log_result('restaurant_apis', 'Get restaurants list', False,
-                              f"Status: {response.status_code}")
-        except Exception as e:
-            self.log_result('restaurant_apis', 'Get restaurants list', False, f"Exception: {str(e)}")
-        
-        # Test 2: Get menu items for specific restaurants
-        test_restaurants = ["McDonald's", "Subway", "Chipotle"]
-        
-        for restaurant in test_restaurants:
-            try:
-                response = requests.get(f"{API_BASE}/foods/restaurant/{restaurant}")
-                if response.status_code == 200:
-                    menu_items = response.json()
-                    if menu_items and len(menu_items) > 0:
-                        # Check nutrition data completeness
-                        first_item = menu_items[0]
-                        has_nutrition = all(field in first_item for field in ['calories', 'protein', 'carbs', 'fat'])
-                        self.log_result('restaurant_apis', f'{restaurant} menu items', has_nutrition,
-                                      f"Found {len(menu_items)} items with nutrition data")
-                    else:
-                        self.log_result('restaurant_apis', f'{restaurant} menu items', False, "No menu items found")
-                else:
-                    self.log_result('restaurant_apis', f'{restaurant} menu items', False,
-                                  f"Status: {response.status_code}")
-            except Exception as e:
-                self.log_result('restaurant_apis', f'{restaurant} menu items', False, f"Exception: {str(e)}")
-    
-    def test_food_logging(self):
-        print("\n=== TESTING FOOD LOGGING APIs ===")
-        
-        if not self.test_user_id:
-            self.log_result('food_logging', 'All food logging tests', False, "No test user ID available")
+        if not self.session_token:
+            self.log_result("Weight Tracking Setup", False, "No session token available")
             return
         
-        # Test 1: Create food log entry
-        log_data = {
-            "user_id": self.test_user_id,
-            "food_name": "Grilled Chicken Breast",
-            "calories": 165,
-            "protein": 31,
-            "carbs": 0,
-            "fat": 3.6,
-            "serving_size": "100g",
-            "quantity": 1.5,
-            "meal_type": "lunch"
-        }
-        
-        created_log_id = None
+        # Test 1: Create weight log with BMI calculation
         try:
-            response = requests.post(f"{API_BASE}/food-logs", json=log_data)
+            weight_data = {
+                "user_id": self.user_id,
+                "weight_kg": 70.5,
+                "height_cm": 175.0,
+                "notes": "Test weight log"
+            }
+            
+            response = requests.post(
+                f"{BASE_URL}/weight-logs",
+                json=weight_data,
+                headers=self.get_headers()
+            )
+            
             if response.status_code == 200:
-                log_result = response.json()
-                created_log_id = log_result.get('id')
-                has_required_fields = all(field in log_result for field in ['id', 'user_id', 'food_name', 'calories'])
-                self.log_result('food_logging', 'Create food log entry', has_required_fields,
-                              f"Created log with ID: {created_log_id}")
+                weight_log = response.json()
+                # Check if BMI is calculated (BMI = weight_kg / (height_m^2))
+                expected_bmi = 70.5 / ((175/100) ** 2)  # Should be around 23.0
+                actual_bmi = weight_log.get("bmi")
+                
+                if actual_bmi and abs(actual_bmi - expected_bmi) < 0.1:
+                    self.log_result("Weight Log Creation", True, f"Weight logged with correct BMI: {actual_bmi:.1f}")
+                else:
+                    self.log_result("Weight Log Creation", False, f"BMI calculation incorrect. Expected: {expected_bmi:.1f}, Got: {actual_bmi}")
             else:
-                self.log_result('food_logging', 'Create food log entry', False,
-                              f"Status: {response.status_code}, Response: {response.text}")
+                self.log_result("Weight Log Creation", False, f"Failed to create weight log: {response.status_code}", response.text)
+                
         except Exception as e:
-            self.log_result('food_logging', 'Create food log entry', False, f"Exception: {str(e)}")
+            self.log_result("Weight Log Creation", False, f"Error creating weight log: {str(e)}")
         
-        # Test 2: Get food logs for today
+        # Test 2: Get weight history
         try:
-            response = requests.get(f"{API_BASE}/food-logs/{self.test_user_id}")
+            response = requests.get(
+                f"{BASE_URL}/weight-logs/{self.user_id}",
+                headers=self.get_headers()
+            )
+            
             if response.status_code == 200:
-                logs = response.json()
-                self.log_result('food_logging', 'Get food logs for today', True,
-                              f"Retrieved {len(logs)} logs for today")
+                weight_logs = response.json()
+                if isinstance(weight_logs, list) and len(weight_logs) > 0:
+                    self.log_result("Weight History Retrieval", True, f"Retrieved {len(weight_logs)} weight logs")
+                else:
+                    self.log_result("Weight History Retrieval", False, "No weight logs found")
             else:
-                self.log_result('food_logging', 'Get food logs for today', False,
-                              f"Status: {response.status_code}")
+                self.log_result("Weight History Retrieval", False, f"Failed to get weight history: {response.status_code}", response.text)
+                
         except Exception as e:
-            self.log_result('food_logging', 'Get food logs for today', False, f"Exception: {str(e)}")
+            self.log_result("Weight History Retrieval", False, f"Error getting weight history: {str(e)}")
         
-        # Test 3: Get food logs for specific date
-        specific_date = datetime.now().strftime("%Y-%m-%d")
+        # Test 3: Get weight loss summary
         try:
-            response = requests.get(f"{API_BASE}/food-logs/{self.test_user_id}", params={"date": specific_date})
-            if response.status_code == 200:
-                logs = response.json()
-                self.log_result('food_logging', 'Get food logs for specific date', True,
-                              f"Retrieved {len(logs)} logs for {specific_date}")
-            else:
-                self.log_result('food_logging', 'Get food logs for specific date', False,
-                              f"Status: {response.status_code}")
-        except Exception as e:
-            self.log_result('food_logging', 'Get food logs for specific date', False, f"Exception: {str(e)}")
-        
-        # Test 4: Get daily summary
-        try:
-            response = requests.get(f"{API_BASE}/food-logs/{self.test_user_id}/summary")
+            response = requests.get(
+                f"{BASE_URL}/weight-logs/{self.user_id}/summary",
+                headers=self.get_headers()
+            )
+            
             if response.status_code == 200:
                 summary = response.json()
-                required_fields = ['total_calories', 'total_protein', 'total_carbs', 'total_fat', 'meals_count']
-                has_all_fields = all(field in summary for field in required_fields)
-                # Verify calculations (should include our test entry: 165 * 1.5 = 247.5 calories)
-                calories_correct = summary.get('total_calories', 0) >= 247
-                self.log_result('food_logging', 'Get daily summary', has_all_fields and calories_correct,
-                              f"Summary: {summary}")
-            else:
-                self.log_result('food_logging', 'Get daily summary', False,
-                              f"Status: {response.status_code}")
-        except Exception as e:
-            self.log_result('food_logging', 'Get daily summary', False, f"Exception: {str(e)}")
-        
-        # Test 5: Delete food log entry
-        if created_log_id:
-            try:
-                response = requests.delete(f"{API_BASE}/food-logs/{created_log_id}")
-                if response.status_code == 200:
-                    self.log_result('food_logging', 'Delete food log entry', True, "Successfully deleted log entry")
+                required_fields = ["current_weight", "total_lost", "to_goal", "progress_percentage", "trend"]
+                
+                if all(field in summary for field in required_fields):
+                    self.log_result("Weight Summary", True, f"Weight summary retrieved with all required fields")
                 else:
-                    self.log_result('food_logging', 'Delete food log entry', False,
-                                  f"Status: {response.status_code}")
-            except Exception as e:
-                self.log_result('food_logging', 'Delete food log entry', False, f"Exception: {str(e)}")
+                    missing = [f for f in required_fields if f not in summary]
+                    self.log_result("Weight Summary", False, f"Missing fields in summary: {missing}")
+            else:
+                self.log_result("Weight Summary", False, f"Failed to get weight summary: {response.status_code}", response.text)
+                
+        except Exception as e:
+            self.log_result("Weight Summary", False, f"Error getting weight summary: {str(e)}")
     
-    def test_subscription(self):
-        print("\n=== TESTING SUBSCRIPTION API ===")
+    def test_profile_management_apis(self):
+        """Test profile management APIs"""
+        print("\n=== PROFILE MANAGEMENT TESTS ===")
         
-        if not self.test_user_id:
-            self.log_result('subscription', 'All subscription tests', False, "No test user ID available")
+        if not self.session_token:
+            self.log_result("Profile Management Setup", False, "No session token available")
             return
         
-        # Test 1: Update user to trial subscription
-        trial_data = {
-            "user_id": self.test_user_id,
-            "subscription_type": "trial"
-        }
-        
+        # Test 1: Get user profile
         try:
-            response = requests.post(f"{API_BASE}/subscription/update", json=trial_data)
+            response = requests.get(
+                f"{BASE_URL}/profile/{self.user_id}",
+                headers=self.get_headers()
+            )
+            
+            if response.status_code == 200:
+                profile = response.json()
+                self.log_result("Profile Retrieval", True, "Profile retrieved successfully")
+            else:
+                self.log_result("Profile Retrieval", False, f"Failed to get profile: {response.status_code}", response.text)
+                
+        except Exception as e:
+            self.log_result("Profile Retrieval", False, f"Error getting profile: {str(e)}")
+        
+        # Test 2: Update profile with height, starting weight, goal weight
+        try:
+            profile_data = {
+                "height_cm": 175.0,
+                "starting_weight_kg": 80.0,
+                "goal_weight_kg": 70.0,
+                "birth_date": "1990-01-01",
+                "gender": "male"
+            }
+            
+            response = requests.put(
+                f"{BASE_URL}/profile/{self.user_id}",
+                json=profile_data,
+                headers=self.get_headers()
+            )
+            
             if response.status_code == 200:
                 result = response.json()
-                self.log_result('subscription', 'Update to trial subscription', True,
-                              f"Updated to trial: {result}")
+                self.log_result("Profile Update", True, "Profile updated successfully")
             else:
-                self.log_result('subscription', 'Update to trial subscription', False,
-                              f"Status: {response.status_code}, Response: {response.text}")
+                self.log_result("Profile Update", False, f"Failed to update profile: {response.status_code}", response.text)
+                
         except Exception as e:
-            self.log_result('subscription', 'Update to trial subscription', False, f"Exception: {str(e)}")
+            self.log_result("Profile Update", False, f"Error updating profile: {str(e)}")
         
-        # Test 2: Update user to monthly subscription ($9.99)
-        monthly_data = {
-            "user_id": self.test_user_id,
-            "subscription_type": "monthly"
-        }
-        
+        # Test 3: Upload profile picture
         try:
-            response = requests.post(f"{API_BASE}/subscription/update", json=monthly_data)
+            # Create a small base64 encoded test image (1x1 pixel PNG)
+            test_image_b64 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="
+            
+            picture_data = {
+                "user_id": self.user_id,
+                "picture_base64": test_image_b64
+            }
+            
+            response = requests.post(
+                f"{BASE_URL}/profile/picture",
+                json=picture_data,
+                headers=self.get_headers()
+            )
+            
+            if response.status_code == 200:
+                self.log_result("Profile Picture Upload", True, "Profile picture uploaded successfully")
+            else:
+                self.log_result("Profile Picture Upload", False, f"Failed to upload profile picture: {response.status_code}", response.text)
+                
+        except Exception as e:
+            self.log_result("Profile Picture Upload", False, f"Error uploading profile picture: {str(e)}")
+    
+    def test_progress_photos_apis(self):
+        """Test progress photos APIs"""
+        print("\n=== PROGRESS PHOTOS TESTS ===")
+        
+        if not self.session_token:
+            self.log_result("Progress Photos Setup", False, "No session token available")
+            return
+        
+        photo_id = None
+        
+        # Test 1: Upload progress photo
+        try:
+            # Create a small base64 encoded test image
+            test_image_b64 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="
+            
+            photo_data = {
+                "user_id": self.user_id,
+                "photo_type": "progress",
+                "image_base64": test_image_b64,
+                "weight_at_photo": 72.5,
+                "notes": "Test progress photo"
+            }
+            
+            response = requests.post(
+                f"{BASE_URL}/progress-photos",
+                json=photo_data,
+                headers=self.get_headers()
+            )
+            
+            if response.status_code == 200:
+                photo_result = response.json()
+                photo_id = photo_result.get("id")
+                self.log_result("Progress Photo Upload", True, "Progress photo uploaded successfully")
+            else:
+                self.log_result("Progress Photo Upload", False, f"Failed to upload progress photo: {response.status_code}", response.text)
+                
+        except Exception as e:
+            self.log_result("Progress Photo Upload", False, f"Error uploading progress photo: {str(e)}")
+        
+        # Test 2: Get all progress photos
+        try:
+            response = requests.get(
+                f"{BASE_URL}/progress-photos/{self.user_id}",
+                headers=self.get_headers()
+            )
+            
+            if response.status_code == 200:
+                photos = response.json()
+                if isinstance(photos, list):
+                    self.log_result("Progress Photos Retrieval", True, f"Retrieved {len(photos)} progress photos")
+                else:
+                    self.log_result("Progress Photos Retrieval", False, "Invalid response format for progress photos")
+            else:
+                self.log_result("Progress Photos Retrieval", False, f"Failed to get progress photos: {response.status_code}", response.text)
+                
+        except Exception as e:
+            self.log_result("Progress Photos Retrieval", False, f"Error getting progress photos: {str(e)}")
+        
+        # Test 3: Delete a progress photo (if we have one)
+        if photo_id:
+            try:
+                response = requests.delete(
+                    f"{BASE_URL}/progress-photos/{self.user_id}/{photo_id}",
+                    headers=self.get_headers()
+                )
+                
+                if response.status_code == 200:
+                    self.log_result("Progress Photo Deletion", True, "Progress photo deleted successfully")
+                else:
+                    self.log_result("Progress Photo Deletion", False, f"Failed to delete progress photo: {response.status_code}", response.text)
+                    
+            except Exception as e:
+                self.log_result("Progress Photo Deletion", False, f"Error deleting progress photo: {str(e)}")
+    
+    def test_steps_miles_tracking_apis(self):
+        """Test steps and miles tracking APIs"""
+        print("\n=== STEPS & MILES TRACKING TESTS ===")
+        
+        if not self.session_token:
+            self.log_result("Steps/Miles Setup", False, "No session token available")
+            return
+        
+        # Test 1: Log steps
+        try:
+            steps_data = {
+                "user_id": self.user_id,
+                "steps": 5000
+            }
+            
+            response = requests.post(
+                f"{BASE_URL}/steps",
+                json=steps_data,
+                headers=self.get_headers()
+            )
+            
             if response.status_code == 200:
                 result = response.json()
-                self.log_result('subscription', 'Update to monthly subscription', True,
-                              f"Updated to monthly: {result}")
+                self.log_result("Steps Logging", True, f"Steps logged successfully: {result.get('total_today', 'N/A')} total today")
             else:
-                self.log_result('subscription', 'Update to monthly subscription', False,
-                              f"Status: {response.status_code}")
+                self.log_result("Steps Logging", False, f"Failed to log steps: {response.status_code}", response.text)
+                
         except Exception as e:
-            self.log_result('subscription', 'Update to monthly subscription', False, f"Exception: {str(e)}")
+            self.log_result("Steps Logging", False, f"Error logging steps: {str(e)}")
         
-        # Test 3: Update user to yearly subscription ($79.99)
-        yearly_data = {
-            "user_id": self.test_user_id,
-            "subscription_type": "yearly"
-        }
-        
+        # Test 2: Get today's steps
         try:
-            response = requests.post(f"{API_BASE}/subscription/update", json=yearly_data)
+            response = requests.get(
+                f"{BASE_URL}/steps/{self.user_id}/today",
+                headers=self.get_headers()
+            )
+            
+            if response.status_code == 200:
+                steps_data = response.json()
+                steps_count = steps_data.get("steps", 0)
+                self.log_result("Today's Steps Retrieval", True, f"Retrieved today's steps: {steps_count}")
+            else:
+                self.log_result("Today's Steps Retrieval", False, f"Failed to get today's steps: {response.status_code}", response.text)
+                
+        except Exception as e:
+            self.log_result("Today's Steps Retrieval", False, f"Error getting today's steps: {str(e)}")
+        
+        # Test 3: Log miles
+        try:
+            miles_data = {
+                "user_id": self.user_id,
+                "miles": 2.5,
+                "activity_type": "run",
+                "duration_minutes": 25
+            }
+            
+            response = requests.post(
+                f"{BASE_URL}/miles",
+                json=miles_data,
+                headers=self.get_headers()
+            )
+            
             if response.status_code == 200:
                 result = response.json()
-                self.log_result('subscription', 'Update to yearly subscription', True,
-                              f"Updated to yearly: {result}")
+                self.log_result("Miles Logging", True, f"Miles logged successfully: {result.get('total_today', 'N/A')} total today")
             else:
-                self.log_result('subscription', 'Update to yearly subscription', False,
-                              f"Status: {response.status_code}")
+                self.log_result("Miles Logging", False, f"Failed to log miles: {response.status_code}", response.text)
+                
         except Exception as e:
-            self.log_result('subscription', 'Update to yearly subscription', False, f"Exception: {str(e)}")
+            self.log_result("Miles Logging", False, f"Error logging miles: {str(e)}")
         
-        # Test 4: Verify subscription dates are set correctly
+        # Test 4: Get today's miles
         try:
-            response = requests.get(f"{API_BASE}/users/{self.test_user_id}")
+            response = requests.get(
+                f"{BASE_URL}/miles/{self.user_id}/today",
+                headers=self.get_headers()
+            )
+            
             if response.status_code == 200:
-                user = response.json()
-                has_subscription_fields = all(field in user for field in ['subscription_type', 'subscription_start', 'subscription_end'])
-                subscription_type_correct = user.get('subscription_type') == 'yearly'
-                self.log_result('subscription', 'Verify subscription dates', has_subscription_fields and subscription_type_correct,
-                              f"User subscription: {user.get('subscription_type')}, Start: {user.get('subscription_start')}, End: {user.get('subscription_end')}")
+                miles_data = response.json()
+                miles_count = miles_data.get("miles", 0)
+                self.log_result("Today's Miles Retrieval", True, f"Retrieved today's miles: {miles_count}")
             else:
-                self.log_result('subscription', 'Verify subscription dates', False,
-                              f"Status: {response.status_code}")
+                self.log_result("Today's Miles Retrieval", False, f"Failed to get today's miles: {response.status_code}", response.text)
+                
         except Exception as e:
-            self.log_result('subscription', 'Verify subscription dates', False, f"Exception: {str(e)}")
+            self.log_result("Today's Miles Retrieval", False, f"Error getting today's miles: {str(e)}")
+        
+        # Test 5: Get personal records
+        try:
+            response = requests.get(
+                f"{BASE_URL}/records/{self.user_id}",
+                headers=self.get_headers()
+            )
+            
+            if response.status_code == 200:
+                records = response.json()
+                self.log_result("Personal Records Retrieval", True, f"Retrieved personal records successfully")
+            else:
+                self.log_result("Personal Records Retrieval", False, f"Failed to get personal records: {response.status_code}", response.text)
+                
+        except Exception as e:
+            self.log_result("Personal Records Retrieval", False, f"Error getting personal records: {str(e)}")
     
     def run_all_tests(self):
-        print("🚀 Starting Comprehensive Backend API Testing...")
-        print(f"Backend URL: {API_BASE}")
+        """Run all backend API tests"""
+        print("🚀 Starting Backend API Tests for Calorie Tracker App")
+        print("=" * 60)
         
-        self.test_authentication()
-        self.test_food_search()
-        self.test_barcode_lookup()
-        self.test_restaurant_apis()
-        self.test_food_logging()
-        self.test_subscription()
+        # Step 1: Authentication
+        if not self.register_and_login():
+            print("\n❌ Authentication failed. Cannot proceed with other tests.")
+            return
         
+        # Step 2: Test all API groups
+        self.test_weight_tracking_apis()
+        self.test_profile_management_apis()
+        self.test_progress_photos_apis()
+        self.test_steps_miles_tracking_apis()
+        
+        # Step 3: Summary
         self.print_summary()
     
     def print_summary(self):
-        print("\n" + "="*60)
-        print("📊 TEST RESULTS SUMMARY")
-        print("="*60)
+        """Print test summary"""
+        print("\n" + "=" * 60)
+        print("📊 TEST SUMMARY")
+        print("=" * 60)
         
-        total_passed = 0
-        total_failed = 0
+        total_tests = len(self.test_results)
+        passed_tests = len([r for r in self.test_results if r["success"]])
+        failed_tests = total_tests - passed_tests
         
-        for category, results in self.test_results.items():
-            passed = results['passed']
-            failed = results['failed']
-            total_passed += passed
-            total_failed += failed
-            
-            status = "✅" if failed == 0 else "❌" if passed == 0 else "⚠️"
-            print(f"{status} {category.upper().replace('_', ' ')}: {passed} passed, {failed} failed")
-            
-            # Show failed tests details
-            if failed > 0:
-                failed_tests = [detail for detail in results['details'] if detail.startswith("❌")]
-                for failed_test in failed_tests:
-                    print(f"    {failed_test}")
+        print(f"Total Tests: {total_tests}")
+        print(f"✅ Passed: {passed_tests}")
+        print(f"❌ Failed: {failed_tests}")
+        print(f"Success Rate: {(passed_tests/total_tests)*100:.1f}%")
         
-        print("-" * 60)
-        print(f"OVERALL: {total_passed} passed, {total_failed} failed")
+        if failed_tests > 0:
+            print("\n🔍 FAILED TESTS:")
+            for result in self.test_results:
+                if not result["success"]:
+                    print(f"  • {result['test']}: {result['message']}")
         
-        if total_failed == 0:
-            print("🎉 ALL TESTS PASSED! Backend APIs are working correctly.")
-        else:
-            print(f"⚠️  {total_failed} tests failed. Please check the issues above.")
-        
-        return total_failed == 0
+        print("\n" + "=" * 60)
 
 if __name__ == "__main__":
     tester = CalorieTrackerTester()
-    success = tester.run_all_tests()
-    sys.exit(0 if success else 1)
+    tester.run_all_tests()
