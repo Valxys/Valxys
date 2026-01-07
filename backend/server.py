@@ -270,6 +270,25 @@ class ChatMessage(BaseModel):
 class ChatRequest(BaseModel):
     user_id: str
     message: str
+    chat_type: str = "general"  # general, meal_plan, workout, nutrition
+
+class MealScanRequest(BaseModel):
+    user_id: str
+    image_base64: str
+    meal_type: str = "meal"  # breakfast, lunch, dinner, snack, meal
+
+class MealScanResponse(BaseModel):
+    food_items: List[dict]
+    total_calories: int
+    total_protein: float
+    total_carbs: float
+    total_fat: float
+    meal_suggestions: Optional[List[str]] = None
+    healthier_alternatives: Optional[List[dict]] = None
+
+class BarcodeScanRequest(BaseModel):
+    user_id: str
+    barcode: str
 
 # ==================== AUTH HELPERS ====================
 
