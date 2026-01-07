@@ -28,29 +28,29 @@ export default function TabsLayout() {
         }}
       />
       <Tabs.Screen
-        name="weight"
+        name="scanner"
         options={{
-          title: 'Weight',
+          title: 'Scan',
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="scale" size={size} color={color} />
+            <Ionicons name="scan" size={size} color={color} />
           ),
         }}
       />
       <Tabs.Screen
-        name="activity"
+        name="ai-chat"
         options={{
-          title: 'Activity',
+          title: 'AI Chat',
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="footsteps" size={size} color={color} />
+            <Ionicons name="chatbubbles" size={size} color={color} />
           ),
         }}
       />
       <Tabs.Screen
-        name="exercise"
+        name="water"
         options={{
-          title: 'Exercise',
+          title: 'Water',
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="fitness" size={size} color={color} />
+            <Ionicons name="water" size={size} color={color} />
           ),
         }}
       />
@@ -64,27 +64,27 @@ export default function TabsLayout() {
         }}
       />
       <Tabs.Screen
+        name="weight"
+        options={{
+          href: null, // Accessible from home but not in main tab bar
+        }}
+      />
+      <Tabs.Screen
+        name="activity"
+        options={{
+          href: null, // Accessible from home but not in main tab bar
+        }}
+      />
+      <Tabs.Screen
+        name="exercise"
+        options={{
+          href: null, // Accessible from home but not in main tab bar
+        }}
+      />
+      <Tabs.Screen
         name="calendar"
         options={{
-          href: null, // Accessible but not in main tab bar
-        }}
-      />
-      <Tabs.Screen
-        name="water"
-        options={{
-          href: null, // Accessible but not in main tab bar
-        }}
-      />
-      <Tabs.Screen
-        name="ai-chat"
-        options={{
-          href: null, // Hidden - premium feature
-        }}
-      />
-      <Tabs.Screen
-        name="scanner"
-        options={{
-          href: null, // Hidden from tab bar but accessible
+          href: null, // Accessible from home but not in main tab bar
         }}
       />
       <Tabs.Screen
