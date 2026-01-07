@@ -296,13 +296,30 @@ export default function CalendarScreen() {
           <Text style={styles.headerSubtitle}>Track your progress</Text>
         </View>
 
+        {/* Guest Banner */}
+        {isGuest && (
+          <TouchableOpacity style={styles.guestBanner} onPress={promptSignUp}>
+            <Ionicons name="lock-closed" size={20} color="#fff" />
+            <Text style={styles.guestBannerText}>Sign up to save and view your history</Text>
+            <View style={styles.signUpBadge}>
+              <Text style={styles.signUpBadgeText}>Free</Text>
+            </View>
+          </TouchableOpacity>
+        )}
+
         {/* View Mode Tabs */}
         <View style={styles.tabContainer}>
           {(['day', 'week', 'month'] as const).map((mode) => (
             <TouchableOpacity
               key={mode}
               style={[styles.tab, viewMode === mode && styles.tabActive]}
-              onPress={() => setViewMode(mode)}
+              onPress={() => {
+                if (isGuest) {
+                  promptSignUp();
+                } else {
+                  setViewMode(mode);
+                }
+              }}
             >
               <Text style={[styles.tabText, viewMode === mode && styles.tabTextActive]}>
                 {mode.charAt(0).toUpperCase() + mode.slice(1)}
@@ -314,8 +331,14 @@ export default function CalendarScreen() {
         {/* Calendar */}
         <Calendar
           current={selectedDate}
-          onDayPress={(day: any) => setSelectedDate(day.dateString)}
-          markedDates={markedDates}
+          onDayPress={(day: any) => {
+            if (isGuest) {
+              promptSignUp();
+            } else {
+              setSelectedDate(day.dateString);
+            }
+          }}
+          markedDates={isGuest ? { [selectedDate]: { selected: true, selectedColor: '#2196F3' } } : markedDates}
           theme={{
             backgroundColor: '#ffffff',
             calendarBackground: '#ffffff',
@@ -335,9 +358,25 @@ export default function CalendarScreen() {
         />
 
         {/* Content based on view mode */}
-        {viewMode === 'day' && renderDayView()}
-        {viewMode === 'week' && renderWeekView()}
-        {viewMode === 'month' && renderMonthView()}
+        {isGuest ? (
+          <View style={styles.guestContent}>
+            <Ionicons name="calendar-outline" size={60} color="#ccc" />
+            <Text style={styles.guestTitle}>Your History Awaits</Text>
+            <Text style={styles.guestDescription}>
+              Sign up to track your calories, workouts, and water intake. 
+              All your data will be saved and you can view it by day, week, or month!
+            </Text>
+            <TouchableOpacity style={styles.signUpButton} onPress={promptSignUp}>
+              <Text style={styles.signUpButtonText}>Create Free Account</Text>
+            </TouchableOpacity>
+          </View>
+        ) : (
+          <>
+            {viewMode === 'day' && renderDayView()}
+            {viewMode === 'week' && renderWeekView()}
+            {viewMode === 'month' && renderMonthView()}
+          </>
+        )}
       </ScrollView>
     </SafeAreaView>
   );
