@@ -154,10 +154,11 @@ export default function Exercise() {
 
     try {
       const token = await AsyncStorage.getItem('session_token');
+      const userId = user.user_id || user.id;
       await axios.post(
         `${API_URL}/exercise-logs`,
         {
-          user_id: user.id,
+          user_id: userId,
           exercise_name: selectedExercise.name,
           duration_minutes: parseFloat(duration),
           calories_per_minute: selectedExercise.calories_per_minute,
@@ -170,8 +171,8 @@ export default function Exercise() {
       setShowAddModal(false);
       setSearchQuery('');
       setSearchResults([]);
-      loadExerciseLogs(user.id);
-      loadSummary(user.id);
+      loadExerciseLogs(userId);
+      loadSummary(userId);
       Alert.alert('Success', 'Exercise logged!');
     } catch (error) {
       Alert.alert('Error', 'Failed to add exercise');
@@ -187,9 +188,33 @@ export default function Exercise() {
     }
   };
 
+  const getDifficultyColor = (difficulty: string) => {
+    switch (difficulty) {
+      case 'hard': return '#f44336';
+      case 'medium': return '#FF9800';
+      case 'easy': return '#4CAF50';
+      default: return '#999';
+    }
+  };
+
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       <ScrollView>
+        {/* Workout Streak Card */}
+        <View style={styles.streakHeader}>
+          <View style={styles.streakInfo}>
+            <Ionicons name="fitness" size={30} color="#4CAF50" />
+            <View style={styles.streakTextContainer}>
+              <Text style={styles.streakNumber}>{workoutStreak}</Text>
+              <Text style={styles.streakLabel}>Day Streak</Text>
+            </View>
+          </View>
+          <TouchableOpacity style={styles.checkInButton} onPress={handleDailyCheckIn}>
+            <Ionicons name="checkmark-circle" size={20} color="#fff" />
+            <Text style={styles.checkInText}>Check In</Text>
+          </TouchableOpacity>
+        </View>
+
         <View style={styles.header}>
           <Text style={styles.headerTitle}>Calories Burned</Text>
           {summary && (
