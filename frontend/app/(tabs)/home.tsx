@@ -16,9 +16,12 @@ import { foodAPI, foodLogAPI } from '../../utils/api';
 import AdModal from '../../components/AdModal';
 import adManager from '../../utils/adManager';
 import Modal from 'react-native-modal';
+import { useRouter } from 'expo-router';
 
 export default function Home() {
+  const router = useRouter();
   const [user, setUser] = useState<any>(null);
+  const [isGuest, setIsGuest] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState<any[]>([]);
   const [dailySummary, setDailySummary] = useState<any>(null);
@@ -43,16 +46,30 @@ export default function Home() {
   const loadUserData = async () => {
     try {
       const userData = await AsyncStorage.getItem('user');
+      const guestMode = await AsyncStorage.getItem('guest_mode');
+      
       if (userData) {
         const parsedUser = JSON.parse(userData);
         setUser(parsedUser);
-        const userId = parsedUser.user_id || parsedUser.id;
-        loadDailySummary(userId);
-        loadFoodLogs(userId);
+        setIsGuest(parsedUser.is_guest === true || guestMode === 'true');
+        
+        // Only load data if not a guest
+        if (!parsedUser.is_guest && guestMode !== 'true') {
+          const userId = parsedUser.user_id || parsedUser.id;
+          loadDailySummary(userId);
+          loadFoodLogs(userId);
+        }
       }
     } catch (error) {
       console.error('Error loading user data:', error);
     }
+  };
+
+  const handleSignUp = async () => {
+    // Clear guest mode and navigate to register
+    await AsyncStorage.removeItem('guest_mode');
+    await AsyncStorage.removeItem('user');
+    router.replace('/(auth)/register');
   };
 
   const checkAndShowAd = async () => {
