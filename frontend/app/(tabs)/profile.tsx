@@ -260,13 +260,13 @@ export default function Profile() {
             <Ionicons name="chevron-forward" size={24} color="#ccc" />
           </TouchableOpacity>
 
-          <TouchableOpacity style={styles.menuItem}>
+          <TouchableOpacity style={styles.menuItem} onPress={() => setShowHelpModal(true)}>
             <Ionicons name="help-circle-outline" size={24} color="#666" />
             <Text style={styles.menuText}>Help & Support</Text>
             <Ionicons name="chevron-forward" size={24} color="#ccc" />
           </TouchableOpacity>
 
-          <TouchableOpacity style={styles.menuItem}>
+          <TouchableOpacity style={styles.menuItem} onPress={() => setShowTermsModal(true)}>
             <Ionicons name="document-text-outline" size={24} color="#666" />
             <Text style={styles.menuText}>Terms & Privacy</Text>
             <Ionicons name="chevron-forward" size={24} color="#ccc" />
