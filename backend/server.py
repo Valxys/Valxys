@@ -2043,7 +2043,7 @@ async def get_weight_summary(user_id: str, current_user: User = Depends(require_
         "total_lost": round(total_lost, 1),
         "total_lost_lbs": round(total_lost * 2.20462, 1) if total_lost else 0,
         "to_goal": round(to_goal, 1) if to_goal else None,
-        "progress_percent": round(progress_percent, 1),
+        "progress_percentage": round(progress_percent, 1),
         "bmi": logs[-1].get("bmi") if logs else None,
         "trend": trend,
         "total_entries": len(logs)
