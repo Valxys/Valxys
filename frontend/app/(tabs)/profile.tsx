@@ -148,6 +148,92 @@ export default function Profile() {
     return await AsyncStorage.getItem('session_token');
   };
 
+  const handleChangeProfilePicture = async () => {
+    if (isGuest) {
+      promptSignUp();
+      return;
+    }
+
+    Alert.alert(
+      'Change Profile Picture',
+      'Choose an option',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Take Photo', onPress: takePhoto },
+        { text: 'Choose from Library', onPress: pickImage },
+      ]
+    );
+  };
+
+  const takePhoto = async () => {
+    const { status } = await ImagePicker.requestCameraPermissionsAsync();
+    if (status !== 'granted') {
+      Alert.alert('Permission Required', 'Camera access is needed to take photos');
+      return;
+    }
+
+    const result = await ImagePicker.launchCameraAsync({
+      mediaTypes: ['images'],
+      allowsEditing: true,
+      aspect: [1, 1],
+      quality: 0.5,
+      base64: true,
+    });
+
+    if (!result.canceled && result.assets[0].base64) {
+      await uploadProfilePicture(result.assets[0].base64);
+    }
+  };
+
+  const pickImage = async () => {
+    const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (status !== 'granted') {
+      Alert.alert('Permission Required', 'Photo library access is needed');
+      return;
+    }
+
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      allowsEditing: true,
+      aspect: [1, 1],
+      quality: 0.5,
+      base64: true,
+    });
+
+    if (!result.canceled && result.assets[0].base64) {
+      await uploadProfilePicture(result.assets[0].base64);
+    }
+  };
+
+  const uploadProfilePicture = async (base64: string) => {
+    setLoading(true);
+    try {
+      const token = await getAuthToken();
+      const userId = user.user_id || user.id;
+      const pictureData = `data:image/jpeg;base64,${base64}`;
+      
+      await axios.post(`${API_URL}/profile/picture`, {
+        user_id: userId,
+        picture_base64: pictureData,
+      }, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      
+      setProfilePicture(pictureData);
+      
+      // Update stored user
+      const updatedUser = { ...user, picture: pictureData };
+      setUser(updatedUser);
+      await AsyncStorage.setItem('user', JSON.stringify(updatedUser));
+      
+      Alert.alert('Success', 'Profile picture updated!');
+    } catch (error: any) {
+      Alert.alert('Error', error.response?.data?.detail || 'Failed to update profile picture');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const promptSignUp = () => {
     Alert.alert(
       'Sign Up Required',
