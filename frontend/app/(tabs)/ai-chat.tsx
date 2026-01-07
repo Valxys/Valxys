@@ -3,47 +3,65 @@ import {
   View,
   Text,
   StyleSheet,
-  TouchableOpacity,
   ScrollView,
+  TouchableOpacity,
   TextInput,
   KeyboardAvoidingView,
   Platform,
-  ActivityIndicator,
   Alert,
+  ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import axios from 'axios';
 
 const API_URL = process.env.EXPO_PUBLIC_BACKEND_URL + '/api';
 
+type ChatType = 'general' | 'meal_plan' | 'workout' | 'nutrition';
+
+interface Message {
+  id: string;
+  type: 'user' | 'assistant';
+  text: string;
+  timestamp: Date;
+}
+
 export default function AIChat() {
   const router = useRouter();
   const scrollViewRef = useRef<ScrollView>(null);
   const [user, setUser] = useState<any>(null);
-  const [messages, setMessages] = useState<any[]>([]);
+  const [isGuest, setIsGuest] = useState(false);
+  const [isPremium, setIsPremium] = useState(false);
+  const [messages, setMessages] = useState<Message[]>([]);
   const [inputText, setInputText] = useState('');
   const [loading, setLoading] = useState(false);
-  const [showPaywall, setShowPaywall] = useState(false);
+  const [chatType, setChatType] = useState<ChatType>('general');
+  const [queriesRemaining, setQueriesRemaining] = useState<number | null>(null);
 
   useEffect(() => {
     loadUser();
   }, []);
 
+  useEffect(() => {
+    // Scroll to bottom when new messages arrive
+    if (scrollViewRef.current) {
+      scrollViewRef.current.scrollToEnd({ animated: true });
+    }
+  }, [messages]);
+
   const loadUser = async () => {
     try {
       const userData = await AsyncStorage.getItem('user');
+      const guestMode = await AsyncStorage.getItem('guest_mode');
       if (userData) {
         const parsedUser = JSON.parse(userData);
         setUser(parsedUser);
+        setIsGuest(parsedUser.is_guest === true || guestMode === 'true');
+        setIsPremium(['premium', 'premium_yearly', 'trial'].includes(parsedUser.subscription_type));
         
-        // Check if premium
-        if (parsedUser.subscription_type === 'free' || !parsedUser.subscription_type) {
-          setShowPaywall(true);
-        } else {
+        if (!parsedUser.is_guest && guestMode !== 'true') {
           loadChatHistory(parsedUser.user_id || parsedUser.id);
         }
       }
@@ -52,389 +70,520 @@ export default function AIChat() {
     }
   };
 
+  const getAuthToken = async () => {
+    return await AsyncStorage.getItem('session_token');
+  };
+
   const loadChatHistory = async (userId: string) => {
     try {
-      const token = await AsyncStorage.getItem('session_token');
-      const response = await axios.get(`${API_URL}/chat/${userId}/history`, {
+      const token = await getAuthToken();
+      const response = await axios.get(`${API_URL}/ai-assistant/${userId}/history?limit=20`, {
         headers: { Authorization: `Bearer ${token}` }
       });
       
-      const formattedMessages = response.data.flatMap((chat: any) => [
-        { id: chat.id + '_user', text: chat.message, isUser: true },
-        { id: chat.id + '_ai', text: chat.response, isUser: false },
-      ]);
+      // Convert history to messages
+      const loadedMessages: Message[] = [];
+      response.data.forEach((item: any) => {
+        loadedMessages.push({
+          id: `${item.id}_user`,
+          type: 'user',
+          text: item.message,
+          timestamp: new Date(item.created_at)
+        });
+        loadedMessages.push({
+          id: `${item.id}_assistant`,
+          type: 'assistant',
+          text: item.response,
+          timestamp: new Date(item.created_at)
+        });
+      });
       
-      setMessages(formattedMessages);
+      setMessages(loadedMessages);
     } catch (error) {
       console.error('Error loading chat history:', error);
     }
   };
 
-  const sendMessage = async () => {
-    if (!inputText.trim() || !user || loading) return;
+  const promptSignUp = () => {
+    Alert.alert(
+      'Sign Up Required',
+      'Create a free account to chat with the AI assistant!',
+      [
+        { text: 'Later', style: 'cancel' },
+        { 
+          text: 'Sign Up', 
+          onPress: async () => {
+            await AsyncStorage.removeItem('guest_mode');
+            await AsyncStorage.removeItem('user');
+            router.replace('/(auth)/register');
+          }
+        }
+      ]
+    );
+  };
 
-    const userMessage = {
-      id: Date.now() + '_user',
-      text: inputText,
-      isUser: true,
+  const handleSend = async () => {
+    if (!inputText.trim() || loading) return;
+    
+    if (isGuest) {
+      promptSignUp();
+      return;
+    }
+
+    const userMessage: Message = {
+      id: `user_${Date.now()}`,
+      type: 'user',
+      text: inputText.trim(),
+      timestamp: new Date()
     };
 
-    setMessages((prev) => [...prev, userMessage]);
+    setMessages(prev => [...prev, userMessage]);
     setInputText('');
     setLoading(true);
 
     try {
-      const token = await AsyncStorage.getItem('session_token');
-      const response = await axios.post(
-        `${API_URL}/chat`,
-        {
-          user_id: user.user_id || user.id,
-          message: inputText,
-        },
-        { headers: { Authorization: `Bearer ${token}` } }
-      );
+      const token = await getAuthToken();
+      const response = await axios.post(`${API_URL}/ai-assistant`, {
+        user_id: user.user_id || user.id,
+        message: userMessage.text,
+        chat_type: chatType
+      }, {
+        headers: { Authorization: `Bearer ${token}` },
+        timeout: 60000
+      });
 
-      const aiMessage = {
-        id: Date.now() + '_ai',
+      const assistantMessage: Message = {
+        id: `assistant_${Date.now()}`,
+        type: 'assistant',
         text: response.data.response,
-        isUser: false,
+        timestamp: new Date()
       };
 
-      setMessages((prev) => [...prev, aiMessage]);
+      setMessages(prev => [...prev, assistantMessage]);
       
-      // Scroll to bottom
-      setTimeout(() => {
-        scrollViewRef.current?.scrollToEnd({ animated: true });
-      }, 100);
+      if (response.data.queries_remaining_today !== undefined) {
+        setQueriesRemaining(response.data.queries_remaining_today);
+      }
     } catch (error: any) {
       if (error.response?.status === 403) {
-        setShowPaywall(true);
-        Alert.alert('Premium Feature', 'AI Calorie Chat requires a premium subscription. Upgrade now to get instant calorie estimates!');
+        Alert.alert(
+          'Daily Limit Reached',
+          error.response.data.detail || 'Free users have limited daily queries. Upgrade to Premium for unlimited access!',
+          [
+            { text: 'OK', style: 'cancel' },
+            { text: 'Upgrade', onPress: () => router.push('/(tabs)/profile') }
+          ]
+        );
       } else {
-        Alert.alert('Error', 'Failed to send message. Please try again.');
+        Alert.alert('Error', error.response?.data?.detail || 'Failed to get response');
       }
     } finally {
       setLoading(false);
     }
   };
 
-  const handleUpgrade = () => {
-    router.push('/(tabs)/profile');
+  const quickPrompts: { [key in ChatType]: string[] } = {
+    general: [
+      "How many calories in a banana?",
+      "Tips for losing weight",
+      "Best time to eat dinner"
+    ],
+    meal_plan: [
+      "Create a 1500 cal meal plan",
+      "High protein breakfast ideas",
+      "Healthy lunch under 400 cal"
+    ],
+    workout: [
+      "20 min home workout",
+      "Exercises for weight loss",
+      "Beginner strength routine"
+    ],
+    nutrition: [
+      "How much protein do I need?",
+      "Healthy snack alternatives",
+      "Foods to avoid for weight loss"
+    ]
   };
 
-  if (showPaywall) {
-    return (
-      <LinearGradient colors={['#9C27B0', '#7B1FA2', '#6A1B9A']} style={styles.gradient}>
-        <SafeAreaView style={styles.container} edges={['top']}>
-          <View style={styles.paywallContainer}>
-            <Ionicons name="sparkles" size={80} color="#FFD700" />
-            <Text style={styles.paywallTitle}>AI Calorie Chat</Text>
-            <Text style={styles.paywallSubtitle}>Premium Feature</Text>
-
-            <View style={styles.featuresList}>
-              <View style={styles.featureItem}>
-                <Ionicons name="chatbubbles" size={24} color="#FFD700" />
-                <Text style={styles.featureText}>
-                  Ask about any food's calories
-                </Text>
-              </View>
-              <View style={styles.featureItem}>
-                <Ionicons name="restaurant" size={24} color="#FFD700" />
-                <Text style={styles.featureText}>
-                  Get personalized meal plans
-                </Text>
-              </View>
-              <View style={styles.featureItem}>
-                <Ionicons name="barbell" size={24} color="#FFD700" />
-                <Text style={styles.featureText}>
-                  Receive workout recommendations
-                </Text>
-              </View>
-              <View style={styles.featureItem}>
-                <Ionicons name="nutrition" size={24} color="#FFD700" />
-                <Text style={styles.featureText}>
-                  Complete nutrition breakdowns
-                </Text>
-              </View>
-            </View>
-
-            <Text style={styles.exampleTitle}>Example Questions:</Text>
-            <Text style={styles.exampleText}>• "How many calories in a burger?"</Text>
-            <Text style={styles.exampleText}>• "Suggest a 1500 calorie meal plan"</Text>
-            <Text style={styles.exampleText}>• "Best exercises to burn 500 calories?"</Text>
-
-            <TouchableOpacity style={styles.upgradeButton} onPress={handleUpgrade}>
-              <Text style={styles.upgradeButtonText}>Upgrade to Premium</Text>
-              <Ionicons name="arrow-forward" size={20} color="#9C27B0" />
-            </TouchableOpacity>
-
-            <Text style={styles.pricingText}>$9.99/month or $79.99/year (Save $40!)</Text>
-          </View>
-        </SafeAreaView>
-      </LinearGradient>
-    );
-  }
+  const chatTypeInfo: { [key in ChatType]: { icon: string; label: string; color: string } } = {
+    general: { icon: 'chatbubbles', label: 'General', color: '#2196F3' },
+    meal_plan: { icon: 'restaurant', label: 'Meal Plans', color: '#4CAF50' },
+    workout: { icon: 'fitness', label: 'Workouts', color: '#FF5722' },
+    nutrition: { icon: 'nutrition', label: 'Nutrition', color: '#9C27B0' }
+  };
 
   return (
-    <LinearGradient colors={['#9C27B0', '#7B1FA2', '#6A1B9A']} style={styles.gradient}>
-      <SafeAreaView style={styles.container} edges={['top']}>
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          style={styles.keyboardView}
-        >
-          {/* Header */}
-          <View style={styles.header}>
-            <Ionicons name="sparkles" size={28} color="#FFD700" />
-            <Text style={styles.headerTitle}>AI Calorie Chat</Text>
-          </View>
+    <SafeAreaView style={styles.container} edges={['top']}>
+      {/* Header */}
+      <View style={styles.header}>
+        <Text style={styles.headerTitle}>🤖 AI Assistant</Text>
+        <Text style={styles.headerSubtitle}>
+          {isPremium ? 'Unlimited access' : `${queriesRemaining !== null ? queriesRemaining : 3} queries left today`}
+        </Text>
+      </View>
 
-          {/* Messages */}
-          <ScrollView
-            ref={scrollViewRef}
-            style={styles.messagesContainer}
-            contentContainerStyle={styles.messagesContent}
+      {/* Chat Type Selector */}
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chatTypeContainer}>
+        {(Object.keys(chatTypeInfo) as ChatType[]).map((type) => (
+          <TouchableOpacity
+            key={type}
+            style={[
+              styles.chatTypeButton,
+              chatType === type && { backgroundColor: chatTypeInfo[type].color }
+            ]}
+            onPress={() => setChatType(type)}
           >
-            {messages.length === 0 && (
-              <View style={styles.emptyState}>
-                <Ionicons name="chatbubbles-outline" size={60} color="rgba(255,255,255,0.5)" />
-                <Text style={styles.emptyText}>Start a conversation!</Text>
-                <Text style={styles.emptySubtext}>Ask me anything about:</Text>
-                <Text style={styles.sugestionText}>• Food calories & nutrition</Text>
-                <Text style={styles.sugestionText}>• Meal planning & recipes</Text>
-                <Text style={styles.sugestionText}>• Workout recommendations</Text>
-              </View>
-            )}
+            <Ionicons 
+              name={chatTypeInfo[type].icon as any} 
+              size={18} 
+              color={chatType === type ? '#fff' : '#666'} 
+            />
+            <Text style={[
+              styles.chatTypeText,
+              chatType === type && styles.chatTypeTextActive
+            ]}>
+              {chatTypeInfo[type].label}
+            </Text>
+          </TouchableOpacity>
+        ))}
+      </ScrollView>
 
-            {messages.map((message) => (
+      {/* Guest Banner */}
+      {isGuest && (
+        <TouchableOpacity style={styles.guestBanner} onPress={promptSignUp}>
+          <Ionicons name="lock-closed" size={18} color="#fff" />
+          <Text style={styles.guestBannerText}>Sign up to use AI Assistant</Text>
+        </TouchableOpacity>
+      )}
+
+      {/* Messages */}
+      <KeyboardAvoidingView 
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        style={styles.chatContainer}
+        keyboardVerticalOffset={100}
+      >
+        <ScrollView 
+          ref={scrollViewRef}
+          style={styles.messagesContainer}
+          contentContainerStyle={styles.messagesContent}
+        >
+          {messages.length === 0 ? (
+            <View style={styles.welcomeContainer}>
+              <Ionicons name="sparkles" size={60} color="#2196F3" />
+              <Text style={styles.welcomeTitle}>How can I help you today?</Text>
+              <Text style={styles.welcomeSubtitle}>
+                Ask me about nutrition, meal plans, workouts, or any health-related questions!
+              </Text>
+              
+              {/* Quick Prompts */}
+              <View style={styles.quickPromptsContainer}>
+                <Text style={styles.quickPromptsTitle}>Try asking:</Text>
+                {quickPrompts[chatType].map((prompt, idx) => (
+                  <TouchableOpacity
+                    key={idx}
+                    style={styles.quickPrompt}
+                    onPress={() => setInputText(prompt)}
+                  >
+                    <Ionicons name="arrow-forward-circle" size={18} color="#2196F3" />
+                    <Text style={styles.quickPromptText}>{prompt}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+              
+              {/* Premium Features */}
+              {!isPremium && (
+                <View style={styles.premiumInfo}>
+                  <Text style={styles.premiumInfoTitle}>🌟 Premium Benefits:</Text>
+                  <Text style={styles.premiumInfoItem}>• Unlimited AI queries</Text>
+                  <Text style={styles.premiumInfoItem}>• Personalized meal plans</Text>
+                  <Text style={styles.premiumInfoItem}>• Custom workout routines</Text>
+                  <Text style={styles.premiumInfoItem}>• Detailed nutrition analysis</Text>
+                </View>
+              )}
+            </View>
+          ) : (
+            messages.map((message) => (
               <View
                 key={message.id}
                 style={[
                   styles.messageBubble,
-                  message.isUser ? styles.userBubble : styles.aiBubble,
+                  message.type === 'user' ? styles.userBubble : styles.assistantBubble
                 ]}
               >
-                {!message.isUser && (
-                  <Ionicons name="sparkles" size={16} color="#FFD700" style={styles.aiIcon} />
+                {message.type === 'assistant' && (
+                  <View style={styles.assistantHeader}>
+                    <Ionicons name="sparkles" size={16} color="#2196F3" />
+                    <Text style={styles.assistantLabel}>AI Assistant</Text>
+                  </View>
                 )}
-                <Text style={message.isUser ? styles.userText : styles.aiText}>
+                <Text style={[
+                  styles.messageText,
+                  message.type === 'user' && styles.userMessageText
+                ]}>
                   {message.text}
                 </Text>
               </View>
-            ))}
+            ))
+          )}
+          
+          {loading && (
+            <View style={styles.loadingBubble}>
+              <ActivityIndicator size="small" color="#2196F3" />
+              <Text style={styles.loadingText}>Thinking...</Text>
+            </View>
+          )}
+        </ScrollView>
 
-            {loading && (
-              <View style={[styles.messageBubble, styles.aiBubble]}>
-                <ActivityIndicator color="#9C27B0" size="small" />
-              </View>
-            )}
-          </ScrollView>
-
-          {/* Input */}
-          <View style={styles.inputContainer}>
+        {/* Input Area */}
+        <View style={styles.inputContainer}>
+          <View style={styles.inputWrapper}>
             <TextInput
               style={styles.input}
-              placeholder="Ask about calories, meals, workouts..."
-              placeholderTextColor="rgba(156, 39, 176, 0.5)"
               value={inputText}
               onChangeText={setInputText}
+              placeholder="Ask about food, workouts, or health..."
+              placeholderTextColor="#999"
               multiline
               maxLength={500}
+              editable={!isGuest}
             />
             <TouchableOpacity
-              style={[styles.sendButton, !inputText.trim() && styles.sendButtonDisabled]}
-              onPress={sendMessage}
+              style={[styles.sendButton, (!inputText.trim() || loading) && styles.sendButtonDisabled]}
+              onPress={handleSend}
               disabled={!inputText.trim() || loading}
             >
-              <Ionicons name="send" size={24} color="#fff" />
+              <Ionicons 
+                name="send" 
+                size={22} 
+                color={inputText.trim() && !loading ? '#fff' : '#999'} 
+              />
             </TouchableOpacity>
           </View>
-        </KeyboardAvoidingView>
-      </SafeAreaView>
-    </LinearGradient>
+          
+          {!isPremium && queriesRemaining !== null && queriesRemaining <= 1 && (
+            <Text style={styles.limitWarning}>
+              ⚠️ {queriesRemaining} query remaining today
+            </Text>
+          )}
+        </View>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  gradient: {
-    flex: 1,
-  },
   container: {
     flex: 1,
-  },
-  keyboardView: {
-    flex: 1,
+    backgroundColor: '#f5f5f5',
   },
   header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
+    backgroundColor: '#2196F3',
     padding: 20,
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255,255,255,0.2)',
+    paddingBottom: 15,
   },
   headerTitle: {
     fontSize: 24,
     fontWeight: 'bold',
     color: '#fff',
-    marginLeft: 10,
+  },
+  headerSubtitle: {
+    fontSize: 14,
+    color: 'rgba(255,255,255,0.9)',
+    marginTop: 3,
+  },
+  chatTypeContainer: {
+    backgroundColor: '#fff',
+    paddingVertical: 10,
+    paddingHorizontal: 15,
+    borderBottomWidth: 1,
+    borderBottomColor: '#e0e0e0',
+  },
+  chatTypeButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 15,
+    paddingVertical: 8,
+    marginRight: 10,
+    borderRadius: 20,
+    backgroundColor: '#f0f0f0',
+    gap: 6,
+  },
+  chatTypeText: {
+    fontSize: 13,
+    color: '#666',
+    fontWeight: '500',
+  },
+  chatTypeTextActive: {
+    color: '#fff',
+  },
+  guestBanner: {
+    backgroundColor: '#FF9800',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 10,
+    gap: 8,
+  },
+  guestBannerText: {
+    color: '#fff',
+    fontWeight: '500',
+  },
+  chatContainer: {
+    flex: 1,
   },
   messagesContainer: {
     flex: 1,
   },
   messagesContent: {
-    padding: 20,
+    padding: 15,
+    paddingBottom: 20,
   },
-  emptyState: {
+  welcomeContainer: {
     alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 60,
+    paddingVertical: 30,
   },
-  emptyText: {
+  welcomeTitle: {
     fontSize: 22,
     fontWeight: 'bold',
-    color: '#fff',
-    marginTop: 20,
+    color: '#333',
+    marginTop: 15,
     marginBottom: 10,
   },
-  emptySubtext: {
-    fontSize: 16,
-    color: '#fff',
-    opacity: 0.8,
-    marginBottom: 15,
-  },
-  sugestionText: {
+  welcomeSubtitle: {
     fontSize: 14,
-    color: '#fff',
-    opacity: 0.9,
-    marginVertical: 3,
-  },
-  messageBubble: {
-    maxWidth: '80%',
-    padding: 15,
-    borderRadius: 20,
-    marginBottom: 10,
-  },
-  userBubble: {
-    alignSelf: 'flex-end',
-    backgroundColor: '#fff',
-  },
-  aiBubble: {
-    alignSelf: 'flex-start',
-    backgroundColor: 'rgba(255,255,255,0.2)',
-  },
-  aiIcon: {
-    marginBottom: 5,
-  },
-  userText: {
-    color: '#9C27B0',
-    fontSize: 16,
-  },
-  aiText: {
-    color: '#fff',
-    fontSize: 16,
+    color: '#666',
+    textAlign: 'center',
+    paddingHorizontal: 20,
     lineHeight: 22,
   },
-  inputContainer: {
+  quickPromptsContainer: {
+    width: '100%',
+    marginTop: 25,
+    paddingHorizontal: 10,
+  },
+  quickPromptsTitle: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#666',
+    marginBottom: 12,
+  },
+  quickPrompt: {
     flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#fff',
+    padding: 15,
+    borderRadius: 12,
+    marginBottom: 10,
+    gap: 12,
+  },
+  quickPromptText: {
+    fontSize: 14,
+    color: '#333',
+    flex: 1,
+  },
+  premiumInfo: {
+    backgroundColor: '#FFF3E0',
+    padding: 20,
+    borderRadius: 15,
+    marginTop: 25,
+    width: '100%',
+  },
+  premiumInfoTitle: {
+    fontSize: 16,
+    fontWeight: 'bold',
+    color: '#E65100',
+    marginBottom: 12,
+  },
+  premiumInfoItem: {
+    fontSize: 14,
+    color: '#666',
+    marginTop: 6,
+  },
+  messageBubble: {
+    maxWidth: '85%',
+    padding: 15,
+    borderRadius: 18,
+    marginBottom: 12,
+  },
+  userBubble: {
+    backgroundColor: '#2196F3',
+    alignSelf: 'flex-end',
+    borderBottomRightRadius: 4,
+  },
+  assistantBubble: {
+    backgroundColor: '#fff',
+    alignSelf: 'flex-start',
+    borderBottomLeftRadius: 4,
+  },
+  assistantHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 8,
+    gap: 6,
+  },
+  assistantLabel: {
+    fontSize: 12,
+    color: '#2196F3',
+    fontWeight: '600',
+  },
+  messageText: {
+    fontSize: 15,
+    color: '#333',
+    lineHeight: 22,
+  },
+  userMessageText: {
+    color: '#fff',
+  },
+  loadingBubble: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#fff',
+    alignSelf: 'flex-start',
+    padding: 15,
+    borderRadius: 18,
+    gap: 10,
+  },
+  loadingText: {
+    fontSize: 14,
+    color: '#666',
+  },
+  inputContainer: {
     padding: 15,
     backgroundColor: '#fff',
+    borderTopWidth: 1,
+    borderTopColor: '#e0e0e0',
+  },
+  inputWrapper: {
+    flexDirection: 'row',
     alignItems: 'flex-end',
+    backgroundColor: '#f5f5f5',
+    borderRadius: 25,
+    paddingLeft: 18,
+    paddingRight: 5,
+    paddingVertical: 5,
   },
   input: {
     flex: 1,
-    backgroundColor: '#f5f5f5',
-    borderRadius: 25,
-    paddingHorizontal: 20,
-    paddingVertical: 12,
     fontSize: 16,
+    color: '#333',
     maxHeight: 100,
-    marginRight: 10,
+    paddingVertical: 10,
   },
   sendButton: {
-    width: 50,
-    height: 50,
-    borderRadius: 25,
-    backgroundColor: '#9C27B0',
+    backgroundColor: '#2196F3',
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     justifyContent: 'center',
     alignItems: 'center',
   },
   sendButtonDisabled: {
-    opacity: 0.5,
+    backgroundColor: '#e0e0e0',
   },
-  // Paywall styles
-  paywallContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 30,
-  },
-  paywallTitle: {
-    fontSize: 32,
-    fontWeight: 'bold',
-    color: '#fff',
-    marginTop: 20,
-  },
-  paywallSubtitle: {
-    fontSize: 18,
-    color: '#FFD700',
-    marginBottom: 40,
-  },
-  featuresList: {
-    width: '100%',
-    marginBottom: 30,
-  },
-  featureItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 15,
-    backgroundColor: 'rgba(255,255,255,0.1)',
-    padding: 15,
-    borderRadius: 12,
-  },
-  featureText: {
-    marginLeft: 15,
-    fontSize: 16,
-    color: '#fff',
-    flex: 1,
-  },
-  exampleTitle: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: '#fff',
-    marginBottom: 10,
-    alignSelf: 'flex-start',
-  },
-  exampleText: {
-    fontSize: 14,
-    color: '#fff',
-    opacity: 0.9,
-    marginBottom: 5,
-    alignSelf: 'flex-start',
-  },
-  upgradeButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#fff',
-    paddingHorizontal: 40,
-    paddingVertical: 18,
-    borderRadius: 30,
-    marginTop: 30,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 8,
-  },
-  upgradeButtonText: {
-    color: '#9C27B0',
-    fontSize: 18,
-    fontWeight: 'bold',
-    marginRight: 10,
-  },
-  pricingText: {
-    fontSize: 14,
-    color: '#fff',
-    marginTop: 15,
-    opacity: 0.9,
+  limitWarning: {
+    fontSize: 12,
+    color: '#FF9800',
+    textAlign: 'center',
+    marginTop: 8,
   },
 });
