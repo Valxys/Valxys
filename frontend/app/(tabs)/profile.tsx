@@ -463,9 +463,24 @@ export default function Profile() {
         )}
 
         <View style={styles.header}>
-          <View style={styles.avatarContainer}>
-            <Ionicons name="person" size={60} color="#fff" />
-          </View>
+          <TouchableOpacity 
+            style={styles.avatarContainer}
+            onPress={handleChangeProfilePicture}
+            disabled={loading}
+          >
+            {profilePicture ? (
+              <Image source={{ uri: profilePicture }} style={styles.avatarImage} />
+            ) : (
+              <Ionicons name="person" size={60} color="#fff" />
+            )}
+            <View style={styles.cameraIcon}>
+              {loading ? (
+                <ActivityIndicator size="small" color="#fff" />
+              ) : (
+                <Ionicons name="camera" size={14} color="#fff" />
+              )}
+            </View>
+          </TouchableOpacity>
           <Text style={styles.name}>{isGuest ? 'Guest User' : (user?.name || 'User')}</Text>
           <Text style={styles.email}>{isGuest ? 'Not signed in' : (user?.email || '')}</Text>
         </View>
