@@ -46,8 +46,9 @@ export default function Home() {
       if (userData) {
         const parsedUser = JSON.parse(userData);
         setUser(parsedUser);
-        loadDailySummary(parsedUser.id);
-        loadFoodLogs(parsedUser.id);
+        const userId = parsedUser.user_id || parsedUser.id;
+        loadDailySummary(userId);
+        loadFoodLogs(userId);
       }
     } catch (error) {
       console.error('Error loading user data:', error);
