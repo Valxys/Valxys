@@ -204,6 +204,33 @@ class WeightLogCreate(BaseModel):
     weight_kg: Optional[float] = None
     weight_lbs: Optional[float] = None
     height_cm: Optional[float] = None
+    notes: Optional[str] = None
+
+class UserProfileUpdate(BaseModel):
+    height_cm: Optional[float] = None
+    height_ft: Optional[float] = None
+    height_in: Optional[float] = None
+    starting_weight_kg: Optional[float] = None
+    goal_weight_kg: Optional[float] = None
+    birth_date: Optional[str] = None
+    gender: Optional[str] = None
+
+class ProgressPhoto(BaseModel):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    user_id: str
+    photo_type: str  # before, after, progress
+    image_base64: str
+    weight_at_photo: Optional[float] = None
+    date: str = Field(default_factory=lambda: datetime.now(timezone.utc).strftime("%Y-%m-%d"))
+    notes: Optional[str] = None
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class ProgressPhotoCreate(BaseModel):
+    user_id: str
+    photo_type: str
+    image_base64: str
+    weight_at_photo: Optional[float] = None
+    notes: Optional[str] = None
 
 class WaterLog(BaseModel):
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
