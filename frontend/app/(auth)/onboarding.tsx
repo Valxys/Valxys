@@ -18,7 +18,7 @@ const { width, height } = Dimensions.get('window');
 const onboardingData = [
   {
     id: 1,
-    icon: 'nutrition',
+    icon: 'restaurant',
     title: 'Track Your Nutrition',
     description: 'Log meals, scan barcodes, and monitor your daily calorie intake with ease',
     color: '#2196F3',
