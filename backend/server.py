@@ -1,4 +1,4 @@
-from fastapi import FastAPI, APIRouter, HTTPException, Depends, Header
+from fastapi import FastAPI, APIRouter, HTTPException, Depends, Header, Request
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
@@ -19,6 +19,28 @@ load_dotenv(ROOT_DIR / '.env')
 mongo_url = os.environ['MONGO_URL']
 client = AsyncIOMotorClient(mongo_url)
 db = client[os.environ['DB_NAME']]
+
+# Stripe Configuration (Test Mode)
+STRIPE_SECRET_KEY = os.environ.get('STRIPE_SECRET_KEY', 'sk_test_demo')
+STRIPE_PUBLISHABLE_KEY = os.environ.get('STRIPE_PUBLISHABLE_KEY', 'pk_test_demo')
+STRIPE_WEBHOOK_SECRET = os.environ.get('STRIPE_WEBHOOK_SECRET', 'whsec_demo')
+
+# Subscription Plans
+SUBSCRIPTION_PLANS = {
+    "monthly": {
+        "name": "Premium Monthly",
+        "price": 999,  # $9.99 in cents
+        "interval": "month",
+        "trial_days": 7
+    },
+    "yearly": {
+        "name": "Premium Yearly",
+        "price": 7999,  # $79.99 in cents
+        "interval": "year",
+        "trial_days": 7,
+        "savings": 4000  # Saves $40
+    }
+}
 
 # Create the main app without a prefix
 app = FastAPI()
