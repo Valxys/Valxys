@@ -102,7 +102,7 @@
 # Testing Data - Main Agent and testing sub agent both should log testing data below this section
 #====================================================================================================
 
-user_problem_statement: "Build a calorie tracker app with subscription features ($9.99/month, $79.99/year saving $40), 7-day free trial, ads every 3 minutes for free users, ads every 5 minutes for trial users, barcode scanning for food, restaurant food lookup, and manual food entry with calorie tracking"
+user_problem_statement: "Build a calorie tracker app with weight loss tracking, progress photos, steps/miles tracking, personal records, and profile picture uploads. Features include BMI calculation, weight loss streaks, and before/after photos."
 
 backend:
   - task: "User authentication (register/login)"
@@ -117,6 +117,54 @@ backend:
           agent: "main"
           comment: "Implemented user registration and login with email/password. Tested via curl successfully."
           
+  - task: "Weight tracking with BMI"
+    implemented: true
+    working: true
+    file: "/app/backend/server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+        - working: "NA"
+          agent: "main"
+          comment: "Added weight tracking with BMI calculation, weight loss summary, and trend tracking."
+
+  - task: "Progress photos upload"
+    implemented: true
+    working: "NA"
+    file: "/app/backend/server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+        - working: "NA"
+          agent: "main"
+          comment: "Added progress photos with before/after/progress types. Free users limited to 6 photos, premium unlimited."
+
+  - task: "Profile management with picture upload"
+    implemented: true
+    working: "NA"
+    file: "/app/backend/server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+        - working: "NA"
+          agent: "main"
+          comment: "Added profile management with height, starting weight, goal weight, and profile picture upload."
+
+  - task: "Steps and miles tracking"
+    implemented: true
+    working: true
+    file: "/app/backend/server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+        - working: "NA"
+          agent: "main"
+          comment: "Added steps and miles tracking with personal records and streaks."
+
   - task: "Food search API with mock database"
     implemented: true
     working: true
