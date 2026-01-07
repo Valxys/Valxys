@@ -1,0 +1,82 @@
+{
+  "summary": {
+    "passed": 8,
+    "failed": 4,
+    "total": 12
+  },
+  "results": [
+    {
+      "test": "User Registration",
+      "passed": true,
+      "details": "User ID: user_e8ca436a1540",
+      "timestamp": "2026-01-07T02:30:38.410043"
+    },
+    {
+      "test": "Barcode Scan - Valid Product",
+      "passed": true,
+      "details": "Found: Kellogg's Frosted Flakes (130 cal)",
+      "timestamp": "2026-01-07T02:30:38.432201"
+    },
+    {
+      "test": "Barcode Scan - Invalid Product",
+      "passed": true,
+      "details": "Correctly returned 'not found'",
+      "timestamp": "2026-01-07T02:30:38.484516"
+    },
+    {
+      "test": "AI Assistant - Nutrition Query",
+      "passed": true,
+      "details": "Response length: 264 chars",
+      "timestamp": "2026-01-07T02:30:40.139182"
+    },
+    {
+      "test": "AI Assistant - Free User Limit Tracking",
+      "passed": true,
+      "details": "Queries remaining: 2",
+      "timestamp": "2026-01-07T02:30:40.139208"
+    },
+    {
+      "test": "AI Assistant - Query 2 (within limit)",
+      "passed": true,
+      "details": "Query successful",
+      "timestamp": "2026-01-07T02:30:42.757186"
+    },
+    {
+      "test": "AI Assistant - Query 3 (within limit)",
+      "passed": false,
+      "details": "HTTP 520",
+      "timestamp": "2026-01-07T02:30:43.201134"
+    },
+    {
+      "test": "AI Assistant - Query Limit Enforcement",
+      "passed": false,
+      "details": "Should have blocked query, got HTTP 520",
+      "timestamp": "2026-01-07T02:30:43.579658"
+    },
+    {
+      "test": "AI Assistant - Chat History",
+      "passed": false,
+      "details": "Expected at least 3 records, got 2",
+      "timestamp": "2026-01-07T02:30:43.633000"
+    },
+    {
+      "test": "Meal Scanning - Endpoint Response",
+      "passed": false,
+      "details": "HTTP 520: {\"detail\":\"AI service unavailable: UserMessage.__init__() got an unexpected keyword argument 'image_contents'\"}",
+      "timestamp": "2026-01-07T02:30:43.684405"
+    },
+    {
+      "test": "Meal Scanning - History Retrieval",
+      "passed": true,
+      "details": "Retrieved 0 scan records",
+      "timestamp": "2026-01-07T02:30:43.736166"
+    },
+    {
+      "test": "Authentication - Unauthorized Access Block",
+      "passed": true,
+      "details": "Correctly blocked unauthenticated request",
+      "timestamp": "2026-01-07T02:30:43.785743"
+    }
+  ],
+  "timestamp": "2026-01-07T02:30:43.786083"
+}
