@@ -69,7 +69,7 @@ export default function Register() {
 
       const userData = response.data;
       await AsyncStorage.setItem('user', JSON.stringify(userData));
-      await AsyncStorage.setItem('session_token', userData.user_id || userData.id);
+      await AsyncStorage.setItem('session_token', userData.session_token);
       
       router.replace('/(tabs)/home');
     } catch (error: any) {
