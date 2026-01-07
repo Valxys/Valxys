@@ -342,15 +342,14 @@ metadata:
 
 test_plan:
   current_focus:
-    - "User authentication (register/login)"
-    - "Food search and logging"
-    - "Barcode scanner"
-    - "Restaurant lookup"
-    - "Subscription management"
-    - "Ad display system"
-  stuck_tasks: []
-  test_all: true
-  test_priority: "high_first"
+    - "AI-powered meal scanning API"
+    - "AI assistant chat API"
+    - "AI-powered barcode scanning API"
+  stuck_tasks: 
+    - "AI-powered meal scanning API"
+    - "AI assistant chat API"
+  test_all: false
+  test_priority: "stuck_first"
 
   - task: "AI-powered meal scanning API"
     implemented: true
