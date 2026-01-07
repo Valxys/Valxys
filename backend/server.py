@@ -610,7 +610,17 @@ async def login_with_email(credentials: UserLogin):
     if user.get("password_hash") != password_hash:
         raise HTTPException(status_code=401, detail="Invalid credentials")
     
-    # Return user without password hash and with serializable datetime
+    # Create session token for email/password login
+    session_token = f"session_{uuid.uuid4().hex}"
+    session = {
+        "user_id": user["user_id"],
+        "session_token": session_token,
+        "expires_at": datetime.now(timezone.utc) + timedelta(days=7),
+        "created_at": datetime.now(timezone.utc)
+    }
+    await db.user_sessions.insert_one(session)
+    
+    # Return user with session token
     return_user = {
         "user_id": user["user_id"],
         "id": user.get("id", user["user_id"]),
@@ -621,7 +631,8 @@ async def login_with_email(credentials: UserLogin):
         "subscription_end": user.get("subscription_end"),
         "daily_food_limit": user.get("daily_food_limit", 10),
         "calorie_goal": user.get("calorie_goal", 2000),
-        "created_at": user["created_at"].isoformat() if user.get("created_at") else None
+        "created_at": user["created_at"].isoformat() if user.get("created_at") else None,
+        "session_token": session_token
     }
     return return_user
 
