@@ -479,24 +479,28 @@ export default function Profile() {
         <View style={styles.modalContent}>
           <Text style={styles.modalTitle}>Settings</Text>
           
-          <TouchableOpacity style={styles.settingsItem}>
+          <TouchableOpacity style={styles.settingsItem} onPress={() => { setShowSettingsModal(false); setShowNotificationsModal(true); }}>
             <Ionicons name="notifications-outline" size={24} color="#666" />
             <Text style={styles.settingsText}>Notification Preferences</Text>
+            <Ionicons name="chevron-forward" size={20} color="#ccc" />
           </TouchableOpacity>
           
-          <TouchableOpacity style={styles.settingsItem}>
+          <TouchableOpacity style={styles.settingsItem} onPress={() => { setShowSettingsModal(false); setShowGoalsModal(true); }}>
             <Ionicons name="flag-outline" size={24} color="#666" />
             <Text style={styles.settingsText}>Goals & Targets</Text>
+            <Ionicons name="chevron-forward" size={20} color="#ccc" />
           </TouchableOpacity>
           
-          <TouchableOpacity style={styles.settingsItem}>
+          <TouchableOpacity style={styles.settingsItem} onPress={() => { setShowSettingsModal(false); setShowThemeModal(true); }}>
             <Ionicons name="color-palette-outline" size={24} color="#666" />
             <Text style={styles.settingsText}>Theme</Text>
+            <View style={[styles.themePreview, { backgroundColor: THEMES.find(t => t.id === selectedTheme)?.primary || '#2196F3' }]} />
           </TouchableOpacity>
           
-          <TouchableOpacity style={styles.settingsItem}>
+          <TouchableOpacity style={styles.settingsItem} onPress={() => { setShowSettingsModal(false); setShowLanguageModal(true); }}>
             <Ionicons name="language-outline" size={24} color="#666" />
             <Text style={styles.settingsText}>Language</Text>
+            <Text style={styles.languagePreview}>{LANGUAGES.find(l => l.id === selectedLanguage)?.flag}</Text>
           </TouchableOpacity>
 
           <View style={styles.settingsDivider} />
