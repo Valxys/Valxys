@@ -68,6 +68,23 @@ export default function Onboarding() {
     router.replace('/(auth)/login');
   };
 
+  const handlePreviewApp = async () => {
+    // Set guest mode and navigate to main app for preview
+    await AsyncStorage.setItem('guest_mode', 'true');
+    await AsyncStorage.setItem('has_seen_onboarding', 'true');
+    // Create a temporary guest user for preview
+    const guestUser = {
+      user_id: 'guest_user',
+      id: 'guest_user',
+      email: '',
+      name: 'Guest User',
+      subscription_type: 'free',
+      is_guest: true,
+    };
+    await AsyncStorage.setItem('user', JSON.stringify(guestUser));
+    router.replace('/(tabs)/home');
+  };
+
   return (
     <View style={styles.container}>
       <LinearGradient
@@ -115,13 +132,22 @@ export default function Onboarding() {
             ))}
           </View>
 
-          {/* Next Button */}
-          <TouchableOpacity style={styles.nextButton} onPress={handleNext}>
-            <Text style={styles.nextButtonText}>
-              {currentIndex === onboardingData.length - 1 ? 'Get Started' : 'Next'}
-            </Text>
-            <Ionicons name="arrow-forward" size={20} color="#fff" style={styles.arrow} />
-          </TouchableOpacity>
+          {/* Buttons */}
+          <View style={styles.buttonsContainer}>
+            {/* Next Button */}
+            <TouchableOpacity style={styles.nextButton} onPress={handleNext}>
+              <Text style={styles.nextButtonText}>
+                {currentIndex === onboardingData.length - 1 ? 'Get Started' : 'Next'}
+              </Text>
+              <Ionicons name="arrow-forward" size={20} color="#fff" style={styles.arrow} />
+            </TouchableOpacity>
+
+            {/* Preview App Button */}
+            <TouchableOpacity style={styles.previewButton} onPress={handlePreviewApp}>
+              <Ionicons name="eye-outline" size={20} color="#2196F3" />
+              <Text style={styles.previewButtonText}>Preview App First</Text>
+            </TouchableOpacity>
+          </View>
         </View>
       </LinearGradient>
     </View>
