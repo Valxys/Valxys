@@ -8,6 +8,24 @@ const api = axios.create({
   timeout: 10000,
 });
 
+// Add request interceptor to include auth token
+api.interceptors.request.use(
+  async (config) => {
+    try {
+      const token = await AsyncStorage.getItem('session_token');
+      if (token) {
+        config.headers.Authorization = `Bearer ${token}`;
+      }
+    } catch (error) {
+      console.error('Error getting auth token:', error);
+    }
+    return config;
+  },
+  (error) => {
+    return Promise.reject(error);
+  }
+);
+
 export const authAPI = {
   register: async (name: string, email: string, password: string) => {
     const response = await api.post('/auth/register', { name, email, password });
