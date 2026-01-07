@@ -355,7 +355,7 @@ export default function Profile() {
         <View style={[styles.section, styles.dangerSection]}>
           <Text style={styles.sectionTitle}>Account Management</Text>
           
-          {(user?.subscription_type === 'monthly' || user?.subscription_type === 'yearly' || user?.subscription_type === 'trial') && (
+          {!isGuest && (user?.subscription_type === 'monthly' || user?.subscription_type === 'yearly' || user?.subscription_type === 'trial') && (
             <TouchableOpacity 
               style={[styles.menuItem, styles.dangerItem]} 
               onPress={handleCancelMembership}
@@ -372,8 +372,10 @@ export default function Profile() {
             onPress={handleDeleteAccount}
             disabled={loading}
           >
-            <Ionicons name="trash-outline" size={24} color="#f44336" />
-            <Text style={[styles.menuText, { color: '#f44336' }]}>Delete Account</Text>
+            <Ionicons name={isGuest ? "exit-outline" : "trash-outline"} size={24} color="#f44336" />
+            <Text style={[styles.menuText, { color: '#f44336' }]}>
+              {isGuest ? 'Exit Guest Mode' : 'Delete Account'}
+            </Text>
             {loading ? <ActivityIndicator color="#f44336" /> : <Ionicons name="chevron-forward" size={24} color="#f44336" />}
           </TouchableOpacity>
         </View>
