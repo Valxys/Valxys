@@ -2638,6 +2638,201 @@ async def get_ai_chat_history(user_id: str, chat_type: str = None, limit: int = 
     history = await db.ai_queries.find(query, {"_id": 0}).sort("created_at", -1).limit(limit).to_list(limit)
     return list(reversed(history))
 
+# ==================== STRIPE SUBSCRIPTION ENDPOINTS ====================
+
+class CreateSubscriptionRequest(BaseModel):
+    user_id: str
+    plan_type: str  # 'monthly' or 'yearly'
+    payment_method_id: Optional[str] = None
+
+@api_router.get("/subscription/plans")
+async def get_subscription_plans():
+    """Get available subscription plans"""
+    return {
+        "plans": [
+            {
+                "id": "monthly",
+                "name": "Premium Monthly",
+                "price": 9.99,
+                "price_cents": 999,
+                "interval": "month",
+                "trial_days": 7,
+                "features": [
+                    "Unlimited AI meal scans",
+                    "Unlimited AI chat queries",
+                    "Personalized meal plans",
+                    "Custom workout routines",
+                    "Detailed nutrition analysis",
+                    "Unlimited progress photos",
+                    "Ad-free experience"
+                ]
+            },
+            {
+                "id": "yearly",
+                "name": "Premium Yearly",
+                "price": 79.99,
+                "price_cents": 7999,
+                "interval": "year",
+                "trial_days": 7,
+                "savings": 40,
+                "features": [
+                    "Everything in Monthly",
+                    "Save $40 per year",
+                    "Priority support",
+                    "Early access to new features"
+                ]
+            }
+        ],
+        "stripe_publishable_key": STRIPE_PUBLISHABLE_KEY
+    }
+
+@api_router.post("/subscription/create")
+async def create_subscription(request: CreateSubscriptionRequest, current_user: User = Depends(require_user)):
+    """Create a new subscription (Demo Mode - no actual charges)"""
+    if current_user.user_id != request.user_id:
+        raise HTTPException(status_code=403, detail="Access denied")
+    
+    if request.plan_type not in SUBSCRIPTION_PLANS:
+        raise HTTPException(status_code=400, detail="Invalid plan type")
+    
+    plan = SUBSCRIPTION_PLANS[request.plan_type]
+    
+    # Calculate trial end date
+    trial_end = datetime.now(timezone.utc) + timedelta(days=plan["trial_days"])
+    
+    # Calculate subscription end date based on interval
+    if plan["interval"] == "month":
+        subscription_end = trial_end + timedelta(days=30)
+    else:
+        subscription_end = trial_end + timedelta(days=365)
+    
+    # Create subscription record
+    subscription_id = f"sub_{uuid.uuid4().hex[:16]}"
+    subscription = {
+        "id": subscription_id,
+        "user_id": request.user_id,
+        "plan_type": request.plan_type,
+        "plan_name": plan["name"],
+        "price_cents": plan["price"],
+        "interval": plan["interval"],
+        "status": "trialing",  # Start with trial
+        "trial_start": datetime.now(timezone.utc),
+        "trial_end": trial_end,
+        "current_period_start": datetime.now(timezone.utc),
+        "current_period_end": subscription_end,
+        "created_at": datetime.now(timezone.utc),
+        "updated_at": datetime.now(timezone.utc),
+        "is_demo": True  # Flag for demo mode
+    }
+    
+    await db.subscriptions.insert_one(subscription)
+    
+    # Update user's subscription type
+    await db.users.update_one(
+        {"user_id": request.user_id},
+        {"$set": {
+            "subscription_type": "trial",
+            "subscription_id": subscription_id,
+            "trial_end": trial_end
+        }}
+    )
+    
+    return {
+        "subscription_id": subscription_id,
+        "status": "trialing",
+        "plan_type": request.plan_type,
+        "trial_end": trial_end.isoformat(),
+        "message": "🎉 Your 7-day free trial has started! (Demo Mode - no charges)",
+        "is_demo": True
+    }
+
+@api_router.get("/subscription/{user_id}")
+async def get_user_subscription(user_id: str, current_user: User = Depends(require_user)):
+    """Get user's current subscription"""
+    if current_user.user_id != user_id:
+        raise HTTPException(status_code=403, detail="Access denied")
+    
+    subscription = await db.subscriptions.find_one(
+        {"user_id": user_id, "status": {"$in": ["active", "trialing"]}},
+        {"_id": 0}
+    )
+    
+    if not subscription:
+        return {
+            "has_subscription": False,
+            "subscription_type": "free"
+        }
+    
+    return {
+        "has_subscription": True,
+        **subscription
+    }
+
+@api_router.post("/subscription/{subscription_id}/cancel")
+async def cancel_subscription(subscription_id: str, current_user: User = Depends(require_user)):
+    """Cancel a subscription"""
+    subscription = await db.subscriptions.find_one({"id": subscription_id}, {"_id": 0})
+    
+    if not subscription:
+        raise HTTPException(status_code=404, detail="Subscription not found")
+    
+    if subscription["user_id"] != current_user.user_id:
+        raise HTTPException(status_code=403, detail="Access denied")
+    
+    # Update subscription status
+    await db.subscriptions.update_one(
+        {"id": subscription_id},
+        {"$set": {
+            "status": "canceled",
+            "canceled_at": datetime.now(timezone.utc),
+            "updated_at": datetime.now(timezone.utc)
+        }}
+    )
+    
+    # Update user's subscription type back to free
+    await db.users.update_one(
+        {"user_id": current_user.user_id},
+        {"$set": {"subscription_type": "free"}}
+    )
+    
+    return {"message": "Subscription canceled successfully", "status": "canceled"}
+
+@api_router.post("/subscription/{subscription_id}/upgrade")
+async def upgrade_subscription(subscription_id: str, current_user: User = Depends(require_user)):
+    """Upgrade from monthly to yearly subscription"""
+    subscription = await db.subscriptions.find_one({"id": subscription_id}, {"_id": 0})
+    
+    if not subscription:
+        raise HTTPException(status_code=404, detail="Subscription not found")
+    
+    if subscription["user_id"] != current_user.user_id:
+        raise HTTPException(status_code=403, detail="Access denied")
+    
+    if subscription["plan_type"] == "yearly":
+        raise HTTPException(status_code=400, detail="Already on yearly plan")
+    
+    # Update to yearly plan
+    yearly_plan = SUBSCRIPTION_PLANS["yearly"]
+    subscription_end = datetime.now(timezone.utc) + timedelta(days=365)
+    
+    await db.subscriptions.update_one(
+        {"id": subscription_id},
+        {"$set": {
+            "plan_type": "yearly",
+            "plan_name": yearly_plan["name"],
+            "price_cents": yearly_plan["price"],
+            "interval": yearly_plan["interval"],
+            "current_period_end": subscription_end,
+            "updated_at": datetime.now(timezone.utc)
+        }}
+    )
+    
+    return {
+        "message": "Upgraded to yearly plan successfully! You saved $40!",
+        "plan_type": "yearly",
+        "savings": 40
+    }
+
 # Include the router in the main app
 app.include_router(api_router)
 
