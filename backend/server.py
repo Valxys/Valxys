@@ -582,7 +582,17 @@ async def register_with_email(user: UserCreate):
     }
     await db.users.insert_one(new_user)
     
-    # Return user without password hash and with serializable datetime
+    # Create session token for new user
+    session_token = f"session_{uuid.uuid4().hex}"
+    session = {
+        "user_id": user_id,
+        "session_token": session_token,
+        "expires_at": datetime.now(timezone.utc) + timedelta(days=7),
+        "created_at": datetime.now(timezone.utc)
+    }
+    await db.user_sessions.insert_one(session)
+    
+    # Return user with session token
     return_user = {
         "user_id": user_id,
         "id": user_id,
@@ -593,7 +603,8 @@ async def register_with_email(user: UserCreate):
         "subscription_end": None,
         "daily_food_limit": 10,
         "calorie_goal": 2000,
-        "created_at": created_at.isoformat()
+        "created_at": created_at.isoformat(),
+        "session_token": session_token
     }
     return return_user
 
