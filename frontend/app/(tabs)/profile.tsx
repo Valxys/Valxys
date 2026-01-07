@@ -498,22 +498,34 @@ export default function Profile() {
             style={styles.avatarContainer}
             onPress={handleChangeProfilePicture}
             disabled={loading}
+            activeOpacity={0.7}
           >
             {profilePicture ? (
               <Image source={{ uri: profilePicture }} style={styles.avatarImage} />
             ) : (
-              <Ionicons name="person" size={60} color="#fff" />
+              <View style={styles.avatarPlaceholder}>
+                <Ionicons name="person" size={50} color="#fff" />
+              </View>
             )}
-            <View style={styles.cameraIcon}>
+            <View style={styles.cameraIconOverlay}>
               {loading ? (
                 <ActivityIndicator size="small" color="#fff" />
               ) : (
-                <Ionicons name="camera" size={14} color="#fff" />
+                <Ionicons name="camera" size={16} color="#fff" />
               )}
             </View>
           </TouchableOpacity>
           <Text style={styles.name}>{isGuest ? 'Guest User' : (user?.name || 'User')}</Text>
           <Text style={styles.email}>{isGuest ? 'Not signed in' : (user?.email || '')}</Text>
+          {!isGuest && (
+            <TouchableOpacity 
+              style={styles.editPhotoButton}
+              onPress={handleChangeProfilePicture}
+            >
+              <Ionicons name="camera-outline" size={16} color="#fff" />
+              <Text style={styles.editPhotoText}>Change Photo</Text>
+            </TouchableOpacity>
+          )}
         </View>
 
         <View style={styles.section}>
