@@ -103,7 +103,7 @@ export default function Login() {
 
       const userData = response.data;
       await AsyncStorage.setItem('user', JSON.stringify(userData));
-      await AsyncStorage.setItem('session_token', userData.user_id || userData.id);
+      await AsyncStorage.setItem('session_token', userData.session_token);
       
       // Save credentials if remember me is checked
       if (rememberMe) {
