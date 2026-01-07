@@ -10,6 +10,7 @@ import {
   Linking as RNLinking,
   Switch,
   TextInput,
+  Image,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -18,6 +19,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { subscriptionAPI } from '../../utils/api';
 import Modal from 'react-native-modal';
 import axios from 'axios';
+import * as ImagePicker from 'expo-image-picker';
 
 const API_URL = process.env.EXPO_PUBLIC_BACKEND_URL + '/api';
 const SUPPORT_EMAIL = 'lyfecalorie@gmail.com';
