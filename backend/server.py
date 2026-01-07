@@ -2329,7 +2329,7 @@ IMPORTANT: Respond in this EXACT JSON format:
         
         user_message = UserMessage(
             text=f"Analyze this {request.meal_type} and identify all foods with their nutritional content.",
-            image_contents=[image_content]
+            image_content=image_content
         )
         
         response = await chat.send_message(user_message)
