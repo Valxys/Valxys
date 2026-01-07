@@ -976,7 +976,7 @@ async def get_workout_recommendations(user_id: str, current_user: User = Depends
         }
     ]
     
-    # Premium recommendations
+    # Premium recommendations - INFINITE workouts for premium users
     premium_workouts = [
         {
             "name": "HIIT Fat Burner",
