@@ -721,6 +721,234 @@ export default function Profile() {
           </TouchableOpacity>
         </ScrollView>
       </Modal>
+
+      {/* Notifications Modal */}
+      <Modal
+        isVisible={showNotificationsModal}
+        onBackdropPress={() => setShowNotificationsModal(false)}
+        style={styles.modal}
+      >
+        <View style={styles.modalContent}>
+          <Text style={styles.modalTitle}>Notifications</Text>
+          
+          <View style={styles.notificationItem}>
+            <View style={styles.notificationInfo}>
+              <Ionicons name="restaurant-outline" size={24} color="#2196F3" />
+              <Text style={styles.notificationText}>Meal Reminders</Text>
+            </View>
+            <Switch
+              value={notifications.mealReminders}
+              onValueChange={(val) => saveNotifications({ ...notifications, mealReminders: val })}
+              trackColor={{ false: '#ddd', true: '#81C784' }}
+              thumbColor={notifications.mealReminders ? '#4CAF50' : '#f4f3f4'}
+            />
+          </View>
+
+          <View style={styles.notificationItem}>
+            <View style={styles.notificationInfo}>
+              <Ionicons name="water-outline" size={24} color="#00BCD4" />
+              <Text style={styles.notificationText}>Water Reminders</Text>
+            </View>
+            <Switch
+              value={notifications.waterReminders}
+              onValueChange={(val) => saveNotifications({ ...notifications, waterReminders: val })}
+              trackColor={{ false: '#ddd', true: '#81C784' }}
+              thumbColor={notifications.waterReminders ? '#4CAF50' : '#f4f3f4'}
+            />
+          </View>
+
+          <View style={styles.notificationItem}>
+            <View style={styles.notificationInfo}>
+              <Ionicons name="fitness-outline" size={24} color="#FF5722" />
+              <Text style={styles.notificationText}>Workout Reminders</Text>
+            </View>
+            <Switch
+              value={notifications.workoutReminders}
+              onValueChange={(val) => saveNotifications({ ...notifications, workoutReminders: val })}
+              trackColor={{ false: '#ddd', true: '#81C784' }}
+              thumbColor={notifications.workoutReminders ? '#4CAF50' : '#f4f3f4'}
+            />
+          </View>
+
+          <View style={styles.notificationItem}>
+            <View style={styles.notificationInfo}>
+              <Ionicons name="bar-chart-outline" size={24} color="#9C27B0" />
+              <Text style={styles.notificationText}>Weekly Report</Text>
+            </View>
+            <Switch
+              value={notifications.weeklyReport}
+              onValueChange={(val) => saveNotifications({ ...notifications, weeklyReport: val })}
+              trackColor={{ false: '#ddd', true: '#81C784' }}
+              thumbColor={notifications.weeklyReport ? '#4CAF50' : '#f4f3f4'}
+            />
+          </View>
+
+          <View style={styles.notificationItem}>
+            <View style={styles.notificationInfo}>
+              <Ionicons name="trophy-outline" size={24} color="#FFD700" />
+              <Text style={styles.notificationText}>Achievements</Text>
+            </View>
+            <Switch
+              value={notifications.achievements}
+              onValueChange={(val) => saveNotifications({ ...notifications, achievements: val })}
+              trackColor={{ false: '#ddd', true: '#81C784' }}
+              thumbColor={notifications.achievements ? '#4CAF50' : '#f4f3f4'}
+            />
+          </View>
+
+          <TouchableOpacity style={styles.closeButton} onPress={() => setShowNotificationsModal(false)}>
+            <Text style={styles.closeButtonText}>Done</Text>
+          </TouchableOpacity>
+        </View>
+      </Modal>
+
+      {/* Goals Modal */}
+      <Modal
+        isVisible={showGoalsModal}
+        onBackdropPress={() => setShowGoalsModal(false)}
+        style={styles.modal}
+      >
+        <View style={styles.modalContent}>
+          <Text style={styles.modalTitle}>Goals & Targets</Text>
+          
+          <View style={styles.goalItem}>
+            <Text style={styles.goalLabel}>Daily Calorie Goal</Text>
+            <View style={styles.goalInputRow}>
+              <TextInput
+                style={styles.goalInput}
+                value={String(goals.dailyCalories)}
+                onChangeText={(val) => setGoals({ ...goals, dailyCalories: parseInt(val) || 0 })}
+                keyboardType="numeric"
+                placeholder="2000"
+              />
+              <Text style={styles.goalUnit}>cal</Text>
+            </View>
+          </View>
+
+          <View style={styles.goalItem}>
+            <Text style={styles.goalLabel}>Daily Water Goal</Text>
+            <View style={styles.goalInputRow}>
+              <TextInput
+                style={styles.goalInput}
+                value={String(goals.dailyWater)}
+                onChangeText={(val) => setGoals({ ...goals, dailyWater: parseInt(val) || 0 })}
+                keyboardType="numeric"
+                placeholder="2000"
+              />
+              <Text style={styles.goalUnit}>ml</Text>
+            </View>
+          </View>
+
+          <View style={styles.goalItem}>
+            <Text style={styles.goalLabel}>Target Weight</Text>
+            <View style={styles.goalInputRow}>
+              <TextInput
+                style={styles.goalInput}
+                value={String(goals.targetWeight)}
+                onChangeText={(val) => setGoals({ ...goals, targetWeight: parseInt(val) || 0 })}
+                keyboardType="numeric"
+                placeholder="70"
+              />
+              <Text style={styles.goalUnit}>kg</Text>
+            </View>
+          </View>
+
+          <View style={styles.goalItem}>
+            <Text style={styles.goalLabel}>Weekly Workouts</Text>
+            <View style={styles.goalInputRow}>
+              <TextInput
+                style={styles.goalInput}
+                value={String(goals.weeklyWorkouts)}
+                onChangeText={(val) => setGoals({ ...goals, weeklyWorkouts: parseInt(val) || 0 })}
+                keyboardType="numeric"
+                placeholder="3"
+              />
+              <Text style={styles.goalUnit}>days</Text>
+            </View>
+          </View>
+
+          <TouchableOpacity 
+            style={[styles.closeButton, { backgroundColor: '#4CAF50' }]} 
+            onPress={() => { saveGoals(goals); setShowGoalsModal(false); }}
+          >
+            <Text style={[styles.closeButtonText, { color: '#fff' }]}>Save Goals</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity style={styles.closeButton} onPress={() => setShowGoalsModal(false)}>
+            <Text style={styles.closeButtonText}>Cancel</Text>
+          </TouchableOpacity>
+        </View>
+      </Modal>
+
+      {/* Theme Modal */}
+      <Modal
+        isVisible={showThemeModal}
+        onBackdropPress={() => setShowThemeModal(false)}
+        style={styles.modal}
+      >
+        <ScrollView style={styles.modalContent}>
+          <Text style={styles.modalTitle}>Choose Theme</Text>
+          
+          <View style={styles.themeGrid}>
+            {THEMES.map((theme) => (
+              <TouchableOpacity
+                key={theme.id}
+                style={[
+                  styles.themeCard,
+                  selectedTheme === theme.id && styles.themeCardSelected
+                ]}
+                onPress={() => saveTheme(theme.id)}
+              >
+                <View style={styles.themeColors}>
+                  <View style={[styles.themeColorPrimary, { backgroundColor: theme.primary }]} />
+                  <View style={[styles.themeColorSecondary, { backgroundColor: theme.secondary }]} />
+                  <View style={[styles.themeColorAccent, { backgroundColor: theme.accent }]} />
+                </View>
+                <Text style={styles.themeName}>{theme.name}</Text>
+                {selectedTheme === theme.id && (
+                  <Ionicons name="checkmark-circle" size={20} color="#4CAF50" style={styles.themeCheck} />
+                )}
+              </TouchableOpacity>
+            ))}
+          </View>
+
+          <TouchableOpacity style={[styles.closeButton, { marginBottom: 20 }]} onPress={() => setShowThemeModal(false)}>
+            <Text style={styles.closeButtonText}>Done</Text>
+          </TouchableOpacity>
+        </ScrollView>
+      </Modal>
+
+      {/* Language Modal */}
+      <Modal
+        isVisible={showLanguageModal}
+        onBackdropPress={() => setShowLanguageModal(false)}
+        style={styles.modal}
+      >
+        <View style={styles.modalContent}>
+          <Text style={styles.modalTitle}>Select Language</Text>
+          
+          {LANGUAGES.map((lang) => (
+            <TouchableOpacity
+              key={lang.id}
+              style={[
+                styles.languageItem,
+                selectedLanguage === lang.id && styles.languageItemSelected
+              ]}
+              onPress={() => { saveLanguage(lang.id); setShowLanguageModal(false); }}
+            >
+              <Text style={styles.languageFlag}>{lang.flag}</Text>
+              <Text style={styles.languageName}>{lang.name}</Text>
+              {selectedLanguage === lang.id && (
+                <Ionicons name="checkmark-circle" size={24} color="#4CAF50" />
+              )}
+            </TouchableOpacity>
+          ))}
+
+          <TouchableOpacity style={styles.closeButton} onPress={() => setShowLanguageModal(false)}>
+            <Text style={styles.closeButtonText}>Cancel</Text>
+          </TouchableOpacity>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
