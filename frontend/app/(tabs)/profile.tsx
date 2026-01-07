@@ -1288,4 +1288,141 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     fontSize: 12,
   },
+  // Theme preview in settings
+  themePreview: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+  },
+  languagePreview: {
+    fontSize: 20,
+  },
+  // Notification styles
+  notificationItem: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 15,
+    borderBottomWidth: 1,
+    borderBottomColor: '#f0f0f0',
+  },
+  notificationInfo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+  },
+  notificationText: {
+    fontSize: 16,
+    color: '#333',
+    marginLeft: 15,
+  },
+  // Goals styles
+  goalItem: {
+    marginBottom: 20,
+  },
+  goalLabel: {
+    fontSize: 14,
+    color: '#666',
+    marginBottom: 8,
+    fontWeight: '600',
+  },
+  goalInputRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  goalInput: {
+    flex: 1,
+    backgroundColor: '#f5f5f5',
+    borderRadius: 10,
+    padding: 15,
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#333',
+  },
+  goalUnit: {
+    fontSize: 16,
+    color: '#666',
+    marginLeft: 10,
+    width: 40,
+  },
+  // Theme styles
+  themeGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+  },
+  themeCard: {
+    width: '48%',
+    backgroundColor: '#f5f5f5',
+    borderRadius: 12,
+    padding: 15,
+    marginBottom: 12,
+    alignItems: 'center',
+    borderWidth: 2,
+    borderColor: 'transparent',
+  },
+  themeCardSelected: {
+    borderColor: '#4CAF50',
+    backgroundColor: '#E8F5E9',
+  },
+  themeColors: {
+    flexDirection: 'row',
+    marginBottom: 10,
+  },
+  themeColorPrimary: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    marginRight: -10,
+    zIndex: 3,
+  },
+  themeColorSecondary: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    marginRight: -10,
+    zIndex: 2,
+  },
+  themeColorAccent: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    zIndex: 1,
+  },
+  themeName: {
+    fontSize: 12,
+    color: '#333',
+    fontWeight: '600',
+    textAlign: 'center',
+  },
+  themeCheck: {
+    position: 'absolute',
+    top: 8,
+    right: 8,
+  },
+  // Language styles
+  languageItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 15,
+    paddingHorizontal: 15,
+    borderRadius: 10,
+    marginBottom: 8,
+    backgroundColor: '#f5f5f5',
+  },
+  languageItemSelected: {
+    backgroundColor: '#E3F2FD',
+    borderColor: '#2196F3',
+    borderWidth: 1,
+  },
+  languageFlag: {
+    fontSize: 28,
+    marginRight: 15,
+  },
+  languageName: {
+    flex: 1,
+    fontSize: 16,
+    color: '#333',
+    fontWeight: '500',
+  },
 });
