@@ -88,18 +88,30 @@ export default function Login() {
   const handleGoogleSignIn = async () => {
     setGoogleLoading(true);
     try {
-      // Use correct redirect URL for Emergent platform
-      const redirectUrl = 'https://app.emergent.sh';
-      const authUrl = `https://demobackend.emergentagent.com/auth/v1/env/oauth?provider=google&redirect_uri=${encodeURIComponent(redirectUrl)}`;
+      // Use platform-specific redirect URL as per Emergent playbook
+      const redirectUrl = Platform.OS === 'web'
+        ? `${process.env.EXPO_PUBLIC_BACKEND_URL}/`
+        : Linking.createURL('/');
+      
+      // Emergent Auth URL
+      const authUrl = `${AUTH_URL}/?redirect=${encodeURIComponent(redirectUrl)}`;
       
       const result = await WebBrowser.openAuthSessionAsync(authUrl, redirectUrl);
 
       if (result.type === 'success' && result.url) {
+        // Parse session_id from both hash and query params
         const url = new URL(result.url);
-        const sessionId = url.searchParams.get('session_id');
+        let sessionId = url.searchParams.get('session_id');
+        
+        // Also check hash fragment
+        if (!sessionId && url.hash) {
+          const hashParams = new URLSearchParams(url.hash.substring(1));
+          sessionId = hashParams.get('session_id');
+        }
 
         if (sessionId) {
-          const response = await axios.post(`${API_URL}/auth/session`, {
+          // Exchange session_id for session data
+          const response = await axios.post(`${API_URL}/auth/exchange-session`, {
             session_id: sessionId,
           });
 
@@ -109,12 +121,15 @@ export default function Login() {
 
           router.replace('/(tabs)/home');
         } else {
-          Alert.alert('Error', 'Authentication failed. Please try again.');
+          Alert.alert('Error', 'Authentication failed. No session ID received.');
         }
+      } else if (result.type === 'cancel') {
+        // User cancelled - do nothing
+        console.log('User cancelled Google Sign-In');
       }
     } catch (error: any) {
       console.error('Google sign-in error:', error);
-      Alert.alert('Error', 'Failed to sign in with Google. Please try email/password.');
+      Alert.alert('Error', error.response?.data?.detail || 'Failed to sign in with Google. Please try email/password.');
     } finally {
       setGoogleLoading(false);
     }
