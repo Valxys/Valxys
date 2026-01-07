@@ -269,12 +269,23 @@ export default function Profile() {
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       <ScrollView>
+        {/* Guest Banner */}
+        {isGuest && (
+          <TouchableOpacity style={styles.guestBanner} onPress={promptSignUp}>
+            <Ionicons name="person-add" size={20} color="#fff" />
+            <Text style={styles.guestBannerText}>Create an account to save your data</Text>
+            <View style={styles.signUpBadge}>
+              <Text style={styles.signUpBadgeText}>Sign Up</Text>
+            </View>
+          </TouchableOpacity>
+        )}
+
         <View style={styles.header}>
           <View style={styles.avatarContainer}>
             <Ionicons name="person" size={60} color="#fff" />
           </View>
-          <Text style={styles.name}>{user?.name || 'User'}</Text>
-          <Text style={styles.email}>{user?.email || ''}</Text>
+          <Text style={styles.name}>{isGuest ? 'Guest User' : (user?.name || 'User')}</Text>
+          <Text style={styles.email}>{isGuest ? 'Not signed in' : (user?.email || '')}</Text>
         </View>
 
         <View style={styles.section}>
@@ -284,10 +295,10 @@ export default function Profile() {
               <Text style={styles.subscriptionTitle}>Subscription</Text>
             </View>
             <Text style={[styles.subscriptionStatus, { color: getSubscriptionColor() }]}>
-              {getSubscriptionStatus()}
+              {isGuest ? 'Guest Mode' : getSubscriptionStatus()}
             </Text>
 
-            {(user?.subscription_type === 'free' || !user?.subscription_type) && (
+            {!isGuest && (user?.subscription_type === 'free' || !user?.subscription_type) && (
               <TouchableOpacity
                 style={styles.upgradeButton}
                 onPress={() => setShowSubscriptionModal(true)}
