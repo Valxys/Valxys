@@ -714,14 +714,20 @@ export default function Profile() {
             style={styles.planCard}
             onPress={() => handleSubscribe('monthly')}
           >
+            <View style={styles.trialBadge}>
+              <Ionicons name="gift" size={14} color="#fff" />
+              <Text style={styles.trialText}>7-Day Free Trial</Text>
+            </View>
             <View style={styles.planHeader}>
               <Text style={styles.planName}>Monthly Plan</Text>
               <Ionicons name="calendar" size={24} color="#2196F3" />
             </View>
             <Text style={styles.planPrice}>$9.99/month</Text>
-            <Text style={styles.planFeature}>• No ads</Text>
-            <Text style={styles.planFeature}>• Full access to all features</Text>
-            <Text style={styles.planFeature}>• Cancel anytime</Text>
+            <Text style={styles.planFeature}>✓ Unlimited AI meal scans</Text>
+            <Text style={styles.planFeature}>✓ Unlimited AI chat queries</Text>
+            <Text style={styles.planFeature}>✓ Personalized meal plans</Text>
+            <Text style={styles.planFeature}>✓ Ad-free experience</Text>
+            <Text style={styles.planFeature}>✓ Cancel anytime</Text>
           </TouchableOpacity>
 
           <TouchableOpacity
@@ -731,18 +737,27 @@ export default function Profile() {
             <View style={styles.savingsBadge}>
               <Text style={styles.savingsText}>SAVE $40</Text>
             </View>
+            <View style={styles.trialBadge}>
+              <Ionicons name="gift" size={14} color="#fff" />
+              <Text style={styles.trialText}>7-Day Free Trial</Text>
+            </View>
             <View style={styles.planHeader}>
               <Text style={styles.planName}>Yearly Plan</Text>
-              <Ionicons name="diamond" size={24} color="#2196F3" />
+              <Ionicons name="diamond" size={24} color="#FFD700" />
             </View>
             <View style={styles.priceRow}>
               <Text style={styles.planPrice}>$79.99/year</Text>
               <Text style={styles.strikePrice}>$119.88</Text>
             </View>
-            <Text style={styles.planFeature}>• No ads</Text>
-            <Text style={styles.planFeature}>• Full access to all features</Text>
-            <Text style={styles.planFeature}>• Best value - Save $40!</Text>
+            <Text style={styles.planFeature}>✓ Everything in Monthly</Text>
+            <Text style={styles.planFeature}>✓ Priority support</Text>
+            <Text style={styles.planFeature}>✓ Early access to features</Text>
+            <Text style={[styles.planFeature, { color: '#4CAF50', fontWeight: '600' }]}>✓ Best value - Save $40!</Text>
           </TouchableOpacity>
+
+          <Text style={styles.subscriptionNote}>
+            Your 7-day trial starts immediately. Cancel anytime before the trial ends and you won't be charged.
+          </Text>
 
           <TouchableOpacity
             style={styles.closeButton}
