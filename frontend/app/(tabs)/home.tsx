@@ -196,8 +196,9 @@ export default function Home() {
   const handleDeleteLog = async (logId: string) => {
     try {
       await foodLogAPI.deleteLog(logId);
-      loadDailySummary(user.id);
-      loadFoodLogs(user.id);
+      const userId = user.user_id || user.id;
+      loadDailySummary(userId);
+      loadFoodLogs(userId);
     } catch (error) {
       Alert.alert('Error', 'Failed to delete log');
     }
@@ -205,13 +206,17 @@ export default function Home() {
 
   const onRefresh = useCallback(() => {
     setRefreshing(true);
-    if (user) {
+    if (user && !isGuest) {
+      const userId = user.user_id || user.id;
       Promise.all([
-        loadDailySummary(user.id),
-        loadFoodLogs(user.id),
+        loadDailySummary(userId),
+        loadFoodLogs(userId),
+        loadStreaks(userId),
       ]).finally(() => setRefreshing(false));
+    } else {
+      setRefreshing(false);
     }
-  }, [user]);
+  }, [user, isGuest]);
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
@@ -220,12 +225,45 @@ export default function Home() {
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
         }
       >
+        {/* Guest Banner */}
+        {isGuest && (
+          <View style={styles.guestBanner}>
+            <Ionicons name="information-circle" size={20} color="#fff" />
+            <Text style={styles.guestBannerText}>You're browsing as a guest</Text>
+            <TouchableOpacity style={styles.guestSignUpBtn} onPress={handleSignUp}>
+              <Text style={styles.guestSignUpText}>Sign Up</Text>
+            </TouchableOpacity>
+          </View>
+        )}
+
+        {/* Streak Cards */}
+        {!isGuest && streaks && (
+          <View style={styles.streakContainer}>
+            <View style={styles.streakCard}>
+              <Ionicons name="flame" size={24} color="#FF6B35" />
+              <Text style={styles.streakNumber}>{streaks.weight_loss_streak || 0}</Text>
+              <Text style={styles.streakLabel}>Weight Streak</Text>
+            </View>
+            <View style={styles.streakCard}>
+              <Ionicons name="fitness" size={24} color="#4CAF50" />
+              <Text style={styles.streakNumber}>{streaks.workout_streak || 0}</Text>
+              <Text style={styles.streakLabel}>Workout Streak</Text>
+            </View>
+          </View>
+        )}
+
         <View style={styles.header}>
           <View style={styles.headerTop}>
             <View style={styles.brandContainer}>
               <Ionicons name="leaf" size={28} color="#fff" />
               <Text style={styles.brandText}>Lyfe</Text>
             </View>
+            {!isGuest && (
+              <TouchableOpacity style={styles.resetButton} onPress={handleResetCalories}>
+                <Ionicons name="refresh" size={18} color="#fff" />
+                <Text style={styles.resetButtonText}>Reset</Text>
+              </TouchableOpacity>
+            )}
           </View>
           <Text style={styles.headerTitle}>Today's Calories</Text>
           {dailySummary && (
@@ -247,7 +285,7 @@ export default function Home() {
                 </View>
               </View>
             </View>
-          )}
+          )}}
         </View>
 
         <View style={styles.section}>
