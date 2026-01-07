@@ -12,7 +12,7 @@ import {
   ScrollView,
   Switch,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, useLocalSearchParams } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as WebBrowser from 'expo-web-browser';
 import * as Linking from 'expo-linking';
@@ -27,6 +27,7 @@ WebBrowser.maybeCompleteAuthSession();
 
 export default function Login() {
   const router = useRouter();
+  const params = useLocalSearchParams();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [rememberMe, setRememberMe] = useState(false);
@@ -36,7 +37,43 @@ export default function Login() {
 
   useEffect(() => {
     loadSavedCredentials();
+    // Check for session_id in URL params (for web redirect flow)
+    checkForSessionId();
   }, []);
+
+  const checkForSessionId = async () => {
+    // Check URL hash for session_id (web redirect flow)
+    if (Platform.OS === 'web' && typeof window !== 'undefined') {
+      const hash = window.location.hash;
+      if (hash && hash.includes('session_id=')) {
+        const hashParams = new URLSearchParams(hash.substring(1));
+        const sessionId = hashParams.get('session_id');
+        if (sessionId) {
+          setGoogleLoading(true);
+          try {
+            await processSessionId(sessionId);
+            // Clear the hash from URL
+            window.history.replaceState(null, '', window.location.pathname);
+          } catch (error) {
+            console.error('Session exchange error:', error);
+          } finally {
+            setGoogleLoading(false);
+          }
+        }
+      }
+    }
+  };
+
+  const processSessionId = async (sessionId: string) => {
+    const response = await axios.post(`${API_URL}/auth/exchange-session`, {
+      session_id: sessionId,
+    });
+
+    const userData = response.data;
+    await AsyncStorage.setItem('user', JSON.stringify(userData));
+    await AsyncStorage.setItem('session_token', userData.session_token);
+    router.replace('/(tabs)/home');
+  };
 
   const loadSavedCredentials = async () => {
     try {
@@ -66,7 +103,7 @@ export default function Login() {
 
       const userData = response.data;
       await AsyncStorage.setItem('user', JSON.stringify(userData));
-      await AsyncStorage.setItem('session_token', userData.id);
+      await AsyncStorage.setItem('session_token', userData.user_id || userData.id);
       
       // Save credentials if remember me is checked
       if (rememberMe) {
@@ -88,15 +125,22 @@ export default function Login() {
   const handleGoogleSignIn = async () => {
     setGoogleLoading(true);
     try {
-      // Use platform-specific redirect URL as per Emergent playbook
-      const redirectUrl = Platform.OS === 'web'
-        ? `${process.env.EXPO_PUBLIC_BACKEND_URL}/`
+      // Get the current URL for redirect
+      const currentUrl = Platform.OS === 'web' && typeof window !== 'undefined'
+        ? window.location.origin + window.location.pathname
         : Linking.createURL('/');
       
       // Emergent Auth URL
-      const authUrl = `${AUTH_URL}/?redirect=${encodeURIComponent(redirectUrl)}`;
+      const authUrl = `${AUTH_URL}/?redirect=${encodeURIComponent(currentUrl)}`;
       
-      const result = await WebBrowser.openAuthSessionAsync(authUrl, redirectUrl);
+      if (Platform.OS === 'web') {
+        // On web, redirect directly
+        window.location.href = authUrl;
+        return;
+      }
+      
+      // On mobile, use WebBrowser
+      const result = await WebBrowser.openAuthSessionAsync(authUrl, currentUrl);
 
       if (result.type === 'success' && result.url) {
         // Parse session_id from both hash and query params
@@ -110,21 +154,11 @@ export default function Login() {
         }
 
         if (sessionId) {
-          // Exchange session_id for session data
-          const response = await axios.post(`${API_URL}/auth/exchange-session`, {
-            session_id: sessionId,
-          });
-
-          const userData = response.data;
-          await AsyncStorage.setItem('user', JSON.stringify(userData));
-          await AsyncStorage.setItem('session_token', userData.session_token);
-
-          router.replace('/(tabs)/home');
+          await processSessionId(sessionId);
         } else {
           Alert.alert('Error', 'Authentication failed. No session ID received.');
         }
       } else if (result.type === 'cancel') {
-        // User cancelled - do nothing
         console.log('User cancelled Google Sign-In');
       }
     } catch (error: any) {
