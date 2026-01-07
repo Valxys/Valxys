@@ -19,6 +19,7 @@
     "@react-navigation/bottom-tabs": "^7.3.10",
     "@react-navigation/elements": "^2.3.8",
     "@react-navigation/native": "^7.1.6",
+    "@stripe/stripe-react-native": "^0.57.2",
     "axios": "^1.13.2",
     "expo": "^54.0.31",
     "expo-auth-session": "^7.0.10",
