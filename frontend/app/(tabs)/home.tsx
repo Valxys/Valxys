@@ -505,6 +505,34 @@ const styles = StyleSheet.create({
     color: '#666',
     textTransform: 'uppercase',
   },
+  quickActionsContainer: {
+    paddingHorizontal: 15,
+    paddingVertical: 10,
+  },
+  quickActionsTitle: {
+    fontSize: 16,
+    fontWeight: 'bold',
+    color: '#333',
+    marginBottom: 12,
+  },
+  quickActionsScroll: {
+    marginLeft: -5,
+  },
+  quickAction: {
+    width: 80,
+    height: 80,
+    borderRadius: 15,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginHorizontal: 5,
+  },
+  quickActionText: {
+    color: '#fff',
+    fontSize: 11,
+    fontWeight: '600',
+    marginTop: 5,
+    textAlign: 'center',
+  },
   header: {
     backgroundColor: '#2196F3',
     padding: 20,
