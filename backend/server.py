@@ -1043,6 +1043,130 @@ async def get_workout_recommendations(user_id: str, current_user: User = Depends
             "is_premium": False
         }
 
+# Calendar Routes
+@api_router.get("/calendar/{user_id}/day/{date}")
+async def get_day_data(user_id: str, date: str, current_user: User = Depends(require_user)):
+    """Get all data for a specific day"""
+    if current_user.user_id != user_id:
+        raise HTTPException(status_code=403, detail="Access denied")
+    
+    # Get food logs for the day
+    foods = await db.food_logs.find(
+        {"user_id": user_id, "date": date},
+        {"_id": 0}
+    ).to_list(100)
+    
+    # Get exercise logs for the day
+    workouts = await db.exercise_logs.find(
+        {"user_id": user_id, "date": date},
+        {"_id": 0}
+    ).to_list(100)
+    
+    # Get water logs for the day
+    water_logs = await db.water_logs.find(
+        {"user_id": user_id, "date": date},
+        {"_id": 0}
+    ).to_list(100)
+    
+    total_water = sum(log.get("amount_ml", 0) for log in water_logs)
+    total_calories_eaten = sum(food.get("calories", 0) for food in foods)
+    total_calories_burned = sum(workout.get("calories_burned", 0) for workout in workouts)
+    
+    return {
+        "date": date,
+        "calories_eaten": total_calories_eaten,
+        "calories_burned": total_calories_burned,
+        "water_ml": total_water,
+        "foods": foods,
+        "workouts": workouts,
+    }
+
+@api_router.get("/calendar/{user_id}/week/{date}")
+async def get_week_data(user_id: str, date: str, current_user: User = Depends(require_user)):
+    """Get data for the week containing the given date"""
+    if current_user.user_id != user_id:
+        raise HTTPException(status_code=403, detail="Access denied")
+    
+    # Parse date and get week range
+    target_date = datetime.strptime(date, "%Y-%m-%d")
+    start_of_week = target_date - timedelta(days=target_date.weekday())
+    
+    week_data = []
+    for i in range(7):
+        day_date = (start_of_week + timedelta(days=i)).strftime("%Y-%m-%d")
+        
+        # Get summaries for each day
+        foods = await db.food_logs.find({"user_id": user_id, "date": day_date}, {"_id": 0}).to_list(100)
+        workouts = await db.exercise_logs.find({"user_id": user_id, "date": day_date}, {"_id": 0}).to_list(100)
+        water_logs = await db.water_logs.find({"user_id": user_id, "date": day_date}, {"_id": 0}).to_list(100)
+        
+        week_data.append({
+            "date": day_date,
+            "calories_eaten": sum(f.get("calories", 0) for f in foods),
+            "calories_burned": sum(w.get("calories_burned", 0) for w in workouts),
+            "water_ml": sum(w.get("amount_ml", 0) for w in water_logs),
+            "workouts": workouts,
+            "foods": foods,
+        })
+    
+    return week_data
+
+@api_router.get("/calendar/{user_id}/month/{month}")
+async def get_month_data(user_id: str, month: str, current_user: User = Depends(require_user)):
+    """Get summary data for a month (format: YYYY-MM)"""
+    if current_user.user_id != user_id:
+        raise HTTPException(status_code=403, detail="Access denied")
+    
+    # Get all days in the month
+    year, mon = map(int, month.split('-'))
+    import calendar
+    num_days = calendar.monthrange(year, mon)[1]
+    
+    days = []
+    total_calories_eaten = 0
+    total_calories_burned = 0
+    total_water = 0
+    workout_count = 0
+    active_days = 0
+    
+    for day in range(1, num_days + 1):
+        day_date = f"{month}-{day:02d}"
+        
+        foods = await db.food_logs.find({"user_id": user_id, "date": day_date}, {"_id": 0}).to_list(100)
+        workouts = await db.exercise_logs.find({"user_id": user_id, "date": day_date}, {"_id": 0}).to_list(100)
+        water_logs = await db.water_logs.find({"user_id": user_id, "date": day_date}, {"_id": 0}).to_list(100)
+        
+        day_cal_eaten = sum(f.get("calories", 0) for f in foods)
+        day_cal_burned = sum(w.get("calories_burned", 0) for w in workouts)
+        day_water = sum(w.get("amount_ml", 0) for w in water_logs)
+        
+        total_calories_eaten += day_cal_eaten
+        total_calories_burned += day_cal_burned
+        total_water += day_water
+        workout_count += len(workouts)
+        
+        if day_cal_eaten > 0 or len(workouts) > 0:
+            active_days += 1
+        
+        days.append({
+            "date": day_date,
+            "calories_eaten": day_cal_eaten,
+            "calories_burned": day_cal_burned,
+            "water_ml": day_water,
+        })
+    
+    return {
+        "days": days,
+        "summary": {
+            "total_calories_eaten": total_calories_eaten,
+            "total_calories_burned": total_calories_burned,
+            "total_water": total_water,
+            "workout_count": workout_count,
+            "active_days": active_days,
+            "avg_daily_calories": round(total_calories_eaten / max(active_days, 1)),
+        }
+    }
+
 # Exercise Routes
 @api_router.get("/exercises/search")
 async def search_exercises(query: str):
