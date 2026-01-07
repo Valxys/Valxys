@@ -89,6 +89,28 @@ export const foodLogAPI = {
     const response = await api.delete(`/food-logs/${logId}`);
     return response.data;
   },
+  resetTodayCalories: async (userId: string) => {
+    const response = await api.delete(`/food-logs/${userId}/reset-today`);
+    return response.data;
+  },
+};
+
+export const streakAPI = {
+  getStreaks: async (userId: string) => {
+    const response = await api.get(`/streaks/${userId}`);
+    return response.data;
+  },
+  checkIn: async (userId: string, checkInType: string) => {
+    const response = await api.post(`/streaks/${userId}/check-in?check_in_type=${checkInType}`);
+    return response.data;
+  },
+};
+
+export const workoutAPI = {
+  getRecommendations: async (userId: string) => {
+    const response = await api.get(`/workouts/recommendations/${userId}`);
+    return response.data;
+  },
 };
 
 export default api;
