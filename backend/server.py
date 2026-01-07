@@ -2261,6 +2261,362 @@ async def mark_notification_read(notification_id: str, current_user: User = Depe
     )
     return {"message": "Notification marked as read"}
 
+# ==================== AI MEAL SCANNING ====================
+
+@api_router.post("/scan-meal")
+async def scan_meal_photo(request: MealScanRequest, current_user: User = Depends(require_user)):
+    """AI-powered meal photo scanning to identify foods and estimate calories/macros"""
+    try:
+        llm_key = os.environ.get('EMERGENT_LLM_KEY')
+        is_premium = current_user.subscription_type in ["premium", "premium_yearly", "trial"]
+        
+        # Build system prompt based on subscription
+        if is_premium:
+            system_prompt = """You are an expert nutritionist and food recognition AI. Analyze the food image and provide:
+1. Identify ALL food items visible
+2. Estimate portion sizes accurately
+3. Calculate calories and macros for EACH item
+4. Provide total meal breakdown
+5. Suggest healthier alternatives with lower calories
+6. Provide meal preparation tips
+7. Rate the meal's nutritional quality (1-10)
+
+IMPORTANT: Respond in this EXACT JSON format:
+{
+    "food_items": [
+        {"name": "Food Name", "portion": "portion size", "calories": 123, "protein": 10, "carbs": 15, "fat": 5}
+    ],
+    "total_calories": 500,
+    "total_protein": 30,
+    "total_carbs": 45,
+    "total_fat": 20,
+    "meal_quality_score": 7,
+    "healthier_alternatives": [
+        {"original": "White Rice", "alternative": "Cauliflower Rice", "calories_saved": 150}
+    ],
+    "tips": ["Tip 1", "Tip 2"],
+    "analysis": "Brief nutritional analysis of the meal"
+}"""
+        else:
+            system_prompt = """You are a food recognition AI. Analyze the food image and provide basic nutritional info.
+
+IMPORTANT: Respond in this EXACT JSON format:
+{
+    "food_items": [
+        {"name": "Food Name", "portion": "portion size", "calories": 123, "protein": 10, "carbs": 15, "fat": 5}
+    ],
+    "total_calories": 500,
+    "total_protein": 30,
+    "total_carbs": 45,
+    "total_fat": 20,
+    "analysis": "Brief description of the meal"
+}"""
+        
+        from emergentintegrations.llm.chat import ImageContent
+        
+        chat = LlmChat(
+            api_key=llm_key,
+            session_id=f"meal_scan_{request.user_id}_{uuid.uuid4().hex[:8]}",
+            system_message=system_prompt
+        ).with_model("gemini", "gemini-2.5-flash")
+        
+        # Clean base64 string (remove data:image prefix if present)
+        image_data = request.image_base64
+        if "base64," in image_data:
+            image_data = image_data.split("base64,")[1]
+        
+        image_content = ImageContent(image_base64=image_data)
+        
+        user_message = UserMessage(
+            text=f"Analyze this {request.meal_type} and identify all foods with their nutritional content.",
+            image_contents=[image_content]
+        )
+        
+        response = await chat.send_message(user_message)
+        
+        # Parse JSON response
+        import json
+        try:
+            # Find JSON in response
+            json_start = response.find('{')
+            json_end = response.rfind('}') + 1
+            if json_start != -1 and json_end > json_start:
+                result = json.loads(response[json_start:json_end])
+            else:
+                result = {"error": "Could not parse response", "raw": response}
+        except json.JSONDecodeError:
+            result = {"error": "Invalid JSON response", "raw": response}
+        
+        # Store scan in history
+        scan_record = {
+            "id": str(uuid.uuid4()),
+            "user_id": request.user_id,
+            "meal_type": request.meal_type,
+            "result": result,
+            "is_premium": is_premium,
+            "created_at": datetime.now(timezone.utc),
+            "date": datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        }
+        await db.meal_scans.insert_one(scan_record)
+        
+        # Add premium features info if free user
+        if not is_premium:
+            result["premium_features_available"] = [
+                "Healthier alternatives suggestions",
+                "Meal quality scoring",
+                "Detailed nutrition tips",
+                "Unlimited scans per day"
+            ]
+        
+        return result
+        
+    except Exception as e:
+        logging.error(f"Meal scan error: {e}")
+        raise HTTPException(status_code=500, detail=f"AI service unavailable: {str(e)}")
+
+@api_router.get("/scan-meal/{user_id}/history")
+async def get_meal_scan_history(user_id: str, limit: int = 20, current_user: User = Depends(require_user)):
+    """Get meal scan history"""
+    if current_user.user_id != user_id:
+        raise HTTPException(status_code=403, detail="Access denied")
+    
+    history = await db.meal_scans.find(
+        {"user_id": user_id},
+        {"_id": 0, "result.raw": 0}  # Exclude raw response
+    ).sort("created_at", -1).limit(limit).to_list(limit)
+    
+    return history
+
+# ==================== ENHANCED BARCODE SCANNING ====================
+
+# Barcode database (mock - in production would use external API)
+BARCODE_DATABASE = {
+    "038000845109": {"name": "Kellogg's Frosted Flakes", "calories": 130, "protein": 1, "carbs": 31, "fat": 0, "serving_size": "1 cup (37g)", "brand": "Kellogg's"},
+    "028400064057": {"name": "Doritos Nacho Cheese", "calories": 150, "protein": 2, "carbs": 18, "fat": 8, "serving_size": "11 chips (28g)", "brand": "Frito-Lay"},
+    "049000042566": {"name": "Coca-Cola Classic", "calories": 140, "protein": 0, "carbs": 39, "fat": 0, "serving_size": "12 fl oz (355ml)", "brand": "Coca-Cola"},
+    "012000001536": {"name": "Pepsi", "calories": 150, "protein": 0, "carbs": 41, "fat": 0, "serving_size": "12 fl oz (355ml)", "brand": "PepsiCo"},
+    "041331092142": {"name": "Greek Yogurt", "calories": 100, "protein": 17, "carbs": 6, "fat": 0, "serving_size": "5.3 oz (150g)", "brand": "Chobani"},
+    "038000138416": {"name": "Nature Valley Granola Bar", "calories": 190, "protein": 4, "carbs": 29, "fat": 7, "serving_size": "2 bars (42g)", "brand": "General Mills"},
+    "041196910759": {"name": "Quest Protein Bar", "calories": 190, "protein": 21, "carbs": 21, "fat": 8, "serving_size": "1 bar (60g)", "brand": "Quest"},
+    "851770003018": {"name": "RXBAR Chocolate Sea Salt", "calories": 210, "protein": 12, "carbs": 23, "fat": 9, "serving_size": "1 bar (52g)", "brand": "RXBAR"},
+    "041143100134": {"name": "KIND Almond Bar", "calories": 200, "protein": 6, "carbs": 17, "fat": 15, "serving_size": "1 bar (40g)", "brand": "KIND"},
+    "041270003117": {"name": "Clif Bar Chocolate Chip", "calories": 250, "protein": 9, "carbs": 45, "fat": 5, "serving_size": "1 bar (68g)", "brand": "Clif"},
+}
+
+@api_router.post("/scan-barcode")
+async def scan_barcode(request: BarcodeScanRequest, current_user: User = Depends(require_user)):
+    """Scan barcode to get food nutritional information"""
+    barcode = request.barcode.strip()
+    is_premium = current_user.subscription_type in ["premium", "premium_yearly", "trial"]
+    
+    # Look up barcode
+    food_info = BARCODE_DATABASE.get(barcode)
+    
+    if not food_info:
+        # For demo, generate estimated info for unknown barcodes
+        return {
+            "found": False,
+            "barcode": barcode,
+            "message": "Product not found in database",
+            "suggestion": "Try scanning again or manually search for the food"
+        }
+    
+    result = {
+        "found": True,
+        "barcode": barcode,
+        **food_info
+    }
+    
+    # Premium features
+    if is_premium:
+        # Add healthier alternatives
+        llm_key = os.environ.get('EMERGENT_LLM_KEY')
+        try:
+            chat = LlmChat(
+                api_key=llm_key,
+                session_id=f"barcode_{request.user_id}_{barcode}",
+                system_message="""You are a nutrition expert. Suggest 2-3 healthier alternatives for the given food item. Be concise.
+Return JSON format: {"alternatives": [{"name": "Product Name", "why": "Brief reason", "estimated_calories": 100}]}"""
+            ).with_model("openai", "gpt-4o-mini")
+            
+            response = await chat.send_message(UserMessage(
+                text=f"Suggest healthier alternatives for: {food_info['name']} ({food_info['calories']} cal per serving)"
+            ))
+            
+            import json
+            try:
+                json_start = response.find('{')
+                json_end = response.rfind('}') + 1
+                if json_start != -1:
+                    alternatives_data = json.loads(response[json_start:json_end])
+                    result["healthier_alternatives"] = alternatives_data.get("alternatives", [])
+            except:
+                pass
+        except Exception as e:
+            logging.error(f"Barcode alternatives error: {e}")
+        
+        result["detailed_nutrition"] = {
+            "fiber": "2g",
+            "sugar": f"{int(food_info['carbs'] * 0.4)}g",
+            "sodium": "150mg",
+            "vitamins": ["Vitamin D", "Calcium"]
+        }
+    else:
+        result["premium_features_available"] = [
+            "Healthier alternatives suggestions",
+            "Detailed nutrition breakdown",
+            "Daily intake tracking"
+        ]
+    
+    # Store scan
+    scan_record = {
+        "id": str(uuid.uuid4()),
+        "user_id": request.user_id,
+        "barcode": barcode,
+        "product": food_info,
+        "created_at": datetime.now(timezone.utc)
+    }
+    await db.barcode_scans.insert_one(scan_record)
+    
+    return result
+
+# ==================== ENHANCED AI CHAT ====================
+
+@api_router.post("/ai-assistant")
+async def ai_assistant_chat(request: ChatRequest, current_user: User = Depends(require_user)):
+    """AI assistant for meal plans, workout recommendations, and nutrition advice"""
+    is_premium = current_user.subscription_type in ["premium", "premium_yearly", "trial"]
+    
+    # Free users get limited queries per day
+    if not is_premium:
+        today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        query_count = await db.ai_queries.count_documents({
+            "user_id": current_user.user_id,
+            "date": today
+        })
+        if query_count >= 3:
+            raise HTTPException(
+                status_code=403, 
+                detail="Free users limited to 3 AI queries per day. Upgrade to Premium for unlimited access!"
+            )
+    
+    try:
+        llm_key = os.environ.get('EMERGENT_LLM_KEY')
+        
+        # Different system prompts based on chat type and subscription
+        system_prompts = {
+            "meal_plan": """You are a certified nutritionist creating personalized meal plans. Consider:
+- User's calorie goals
+- Balanced macros (protein, carbs, fats)
+- Variety and taste preferences
+- Easy-to-prepare meals
+Format meal plans with clear structure: Breakfast, Lunch, Dinner, Snacks with calories.""",
+            
+            "workout": """You are a certified personal trainer. Create workout recommendations that:
+- Match user's fitness level
+- Target their goals (weight loss, muscle gain, endurance)
+- Include warm-up and cool-down
+- Provide exercise alternatives
+Format with sets, reps, and rest periods.""",
+            
+            "nutrition": """You are a nutrition expert. Provide advice on:
+- Healthy eating habits
+- Macro and micronutrient balance
+- Meal timing and portion control
+- Healthy alternatives to favorite foods
+Be encouraging and practical.""",
+            
+            "general": """You are a helpful health and fitness assistant for the Lyfe calorie tracker app. Help users with:
+- Calorie and nutrition questions
+- Exercise and fitness tips
+- Healthy lifestyle advice
+- Using the app effectively
+Be friendly, concise, and supportive."""
+        }
+        
+        chat_type = request.chat_type if request.chat_type in system_prompts else "general"
+        system_message = system_prompts[chat_type]
+        
+        if is_premium:
+            system_message += "\n\nAs a Premium user, provide detailed, personalized advice with specific recommendations."
+        else:
+            system_message += "\n\nProvide helpful but brief advice. Mention that Premium users get more detailed, personalized plans."
+        
+        chat = LlmChat(
+            api_key=llm_key,
+            session_id=f"assistant_{current_user.user_id}_{chat_type}",
+            system_message=system_message
+        ).with_model("openai", "gpt-4o")
+        
+        # Get user context for personalization
+        user_profile = await db.user_profiles.find_one({"user_id": current_user.user_id}, {"_id": 0})
+        weight_summary = await db.weight_logs.find({"user_id": current_user.user_id}, {"_id": 0}).sort("logged_at", -1).limit(1).to_list(1)
+        
+        context = ""
+        if user_profile:
+            if user_profile.get("goal_weight_kg"):
+                context += f"\nUser's goal weight: {user_profile['goal_weight_kg']}kg"
+        if weight_summary:
+            context += f"\nUser's current weight: {weight_summary[0].get('weight_kg')}kg"
+        
+        full_message = request.message
+        if context and is_premium:
+            full_message = f"User context:{context}\n\nUser question: {request.message}"
+        
+        response = await chat.send_message(UserMessage(text=full_message))
+        
+        # Store query
+        query_record = {
+            "id": str(uuid.uuid4()),
+            "user_id": current_user.user_id,
+            "chat_type": chat_type,
+            "message": request.message,
+            "response": response,
+            "is_premium": is_premium,
+            "date": datetime.now(timezone.utc).strftime("%Y-%m-%d"),
+            "created_at": datetime.now(timezone.utc)
+        }
+        await db.ai_queries.insert_one(query_record)
+        
+        result = {
+            "message": request.message,
+            "response": response,
+            "chat_type": chat_type
+        }
+        
+        if not is_premium:
+            today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+            remaining = 3 - await db.ai_queries.count_documents({
+                "user_id": current_user.user_id,
+                "date": today
+            })
+            result["queries_remaining_today"] = max(0, remaining)
+            result["premium_benefits"] = [
+                "Unlimited AI queries",
+                "Personalized meal plans",
+                "Custom workout routines",
+                "Detailed nutrition analysis"
+            ]
+        
+        return result
+        
+    except Exception as e:
+        logging.error(f"AI Assistant error: {e}")
+        raise HTTPException(status_code=500, detail="AI service unavailable")
+
+@api_router.get("/ai-assistant/{user_id}/history")
+async def get_ai_chat_history(user_id: str, chat_type: str = None, limit: int = 30, current_user: User = Depends(require_user)):
+    """Get AI assistant chat history"""
+    if current_user.user_id != user_id:
+        raise HTTPException(status_code=403, detail="Access denied")
+    
+    query = {"user_id": user_id}
+    if chat_type:
+        query["chat_type"] = chat_type
+    
+    history = await db.ai_queries.find(query, {"_id": 0}).sort("created_at", -1).limit(limit).to_list(limit)
+    return list(reversed(history))
+
 # Include the router in the main app
 app.include_router(api_router)
 
