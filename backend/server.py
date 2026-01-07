@@ -118,6 +118,52 @@ class Notification(BaseModel):
     read: bool = False
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
+class PasswordResetRequest(BaseModel):
+    email: EmailStr
+
+class PasswordResetConfirm(BaseModel):
+    token: str
+    new_password: str
+
+class ProfilePictureUpdate(BaseModel):
+    user_id: str
+    picture_base64: str
+
+class StepLog(BaseModel):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    user_id: str
+    steps: int
+    date: str = Field(default_factory=lambda: datetime.now(timezone.utc).strftime("%Y-%m-%d"))
+    logged_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class MilesLog(BaseModel):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    user_id: str
+    miles: float
+    activity_type: str = "walk"  # walk, run, other
+    duration_minutes: int = 0
+    date: str = Field(default_factory=lambda: datetime.now(timezone.utc).strftime("%Y-%m-%d"))
+    logged_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class PersonalRecord(BaseModel):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    user_id: str
+    record_type: str  # steps, miles, calories_burned
+    value: float
+    date: str
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class StepLogCreate(BaseModel):
+    user_id: str
+    steps: int
+
+class MilesLogCreate(BaseModel):
+    user_id: str
+    miles: float
+    activity_type: str = "walk"
+    duration_minutes: int = 0
+
+
 class Exercise(BaseModel):
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     name: str
