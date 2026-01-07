@@ -28,20 +28,11 @@ export default function TabsLayout() {
         }}
       />
       <Tabs.Screen
-        name="water"
+        name="calendar"
         options={{
-          title: 'Water',
+          title: 'Calendar',
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="water" size={size} color={color} />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="ai-chat"
-        options={{
-          title: 'AI Chat',
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="chatbubbles" size={size} color={color} />
+            <Ionicons name="calendar" size={size} color={color} />
           ),
         }}
       />
@@ -55,12 +46,27 @@ export default function TabsLayout() {
         }}
       />
       <Tabs.Screen
+        name="water"
+        options={{
+          title: 'Water',
+          tabBarIcon: ({ color, size }) => (
+            <Ionicons name="water" size={size} color={color} />
+          ),
+        }}
+      />
+      <Tabs.Screen
         name="profile"
         options={{
           title: 'Profile',
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="person" size={size} color={color} />
           ),
+        }}
+      />
+      <Tabs.Screen
+        name="ai-chat"
+        options={{
+          href: null, // Hidden - premium feature
         }}
       />
       <Tabs.Screen
