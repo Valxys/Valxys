@@ -1290,7 +1290,7 @@ const styles = StyleSheet.create({
     borderColor: '#e0e0e0',
   },
   popularPlan: {
-    borderColor: '#2196F3',
+    borderColor: '#4CAF50',
     backgroundColor: '#E8F5E9',
   },
   savingsBadge: {
@@ -1306,6 +1306,30 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontWeight: 'bold',
     fontSize: 12,
+  },
+  trialBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#4CAF50',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 15,
+    alignSelf: 'flex-start',
+    marginBottom: 12,
+    gap: 5,
+  },
+  trialText: {
+    color: '#fff',
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  subscriptionNote: {
+    fontSize: 12,
+    color: '#666',
+    textAlign: 'center',
+    marginVertical: 15,
+    paddingHorizontal: 10,
+    lineHeight: 18,
   },
   planHeader: {
     flexDirection: 'row',
