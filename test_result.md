@@ -352,6 +352,42 @@ test_plan:
   test_all: true
   test_priority: "high_first"
 
+  - task: "AI-powered meal scanning API"
+    implemented: true
+    working: false
+    file: "/app/backend/server.py"
+    stuck_count: 1
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        - working: false
+          agent: "testing"
+          comment: "❌ CRITICAL: Meal scanning API has compatibility issue with emergentintegrations library. Error: 'UserMessage.__init__() got an unexpected keyword argument 'image_contents''. The API endpoint exists and accepts requests but fails during AI processing. Requires library update or API parameter fix."
+          
+  - task: "AI-powered barcode scanning API"
+    implemented: true
+    working: true
+    file: "/app/backend/server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        - working: true
+          agent: "testing"
+          comment: "✅ TESTED: Barcode scanning API working perfectly! Successfully tested with multiple barcodes: Kellogg's Frosted Flakes (038000845109), Doritos Nacho Cheese (028400064057), Coca-Cola Classic (049000042566), Greek Yogurt (041331092142), Nature Valley Granola Bar (038000138416). Correctly returns 'not found' for invalid barcodes. Premium features and basic functionality all working."
+          
+  - task: "AI assistant chat API"
+    implemented: true
+    working: false
+    file: "/app/backend/server.py"
+    stuck_count: 1
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        - working: false
+          agent: "testing"
+          comment: "❌ CRITICAL: AI Assistant API has budget limitation issue. First 2 queries work perfectly with proper responses and free user limit tracking (3 queries/day). However, subsequent queries fail with 'Budget has been exceeded! Current cost: 0.0024525, Max budget: 0.001'. Authentication, query limiting, and chat history retrieval all working correctly."
+
 agent_communication:
     - agent: "main"
       message: "Initial MVP implementation complete. All core features implemented: authentication, food tracking, barcode scanning, restaurant lookup, subscription plans with pricing ($9.99/month, $79.99/year saving $40), and ad system (3 min for free, 5 min for trial). Ready for backend testing."
@@ -359,3 +395,5 @@ agent_communication:
       message: "✅ BACKEND TESTING COMPLETE: All 27 backend API tests passed successfully! Fixed MongoDB ObjectId serialization issue in food logging endpoints. Authentication, food search, barcode lookup, restaurant APIs, food logging (CRUD + daily summary), and subscription management all working correctly. Backend is production-ready."
     - agent: "testing"
       message: "✅ NEW FEATURES TESTING COMPLETE: All 16 new backend API tests passed successfully! Weight tracking with BMI calculation, profile management with picture upload, progress photos (upload/retrieve/delete), and steps/miles tracking with personal records all working perfectly. Fixed datetime serialization issue in weight logs endpoint and corrected progress_percentage field name in weight summary. All new APIs are production-ready."
+    - agent: "testing"
+      message: "🔍 AI FEATURES TESTING COMPLETE: Tested new AI-powered APIs. BARCODE SCANNING ✅ working perfectly with comprehensive product database. AI ASSISTANT ❌ has budget limit issue after 2 queries. MEAL SCANNING ❌ has library compatibility issue with image processing. Authentication and basic functionality working correctly. 8/12 tests passed (66.7% success rate)."
