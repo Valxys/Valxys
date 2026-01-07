@@ -13,6 +13,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
 import axios from 'axios';
 import Modal from 'react-native-modal';
+import { streakAPI, workoutAPI } from '../../utils/api';
 
 const API_URL = process.env.EXPO_PUBLIC_BACKEND_URL + '/api';
 
@@ -26,6 +27,9 @@ export default function Exercise() {
   const [showAddModal, setShowAddModal] = useState(false);
   const [selectedExercise, setSelectedExercise] = useState<any>(null);
   const [duration, setDuration] = useState('30');
+  const [workoutStreak, setWorkoutStreak] = useState(0);
+  const [recommendations, setRecommendations] = useState<any>(null);
+  const [isPremium, setIsPremium] = useState(false);
 
   useEffect(() => {
     loadUser();
@@ -38,11 +42,46 @@ export default function Exercise() {
       if (userData) {
         const parsedUser = JSON.parse(userData);
         setUser(parsedUser);
-        loadExerciseLogs(parsedUser.id);
-        loadSummary(parsedUser.id);
+        setIsPremium(['monthly', 'yearly', 'trial'].includes(parsedUser.subscription_type));
+        const userId = parsedUser.user_id || parsedUser.id;
+        loadExerciseLogs(userId);
+        loadSummary(userId);
+        loadStreaks(userId);
+        loadRecommendations(userId);
       }
     } catch (error) {
       console.error('Error loading user:', error);
+    }
+  };
+
+  const loadStreaks = async (userId: string) => {
+    try {
+      const data = await streakAPI.getStreaks(userId);
+      setWorkoutStreak(data.workout_streak || 0);
+    } catch (error) {
+      console.error('Error loading streaks:', error);
+    }
+  };
+
+  const loadRecommendations = async (userId: string) => {
+    try {
+      const data = await workoutAPI.getRecommendations(userId);
+      setRecommendations(data);
+      setIsPremium(data.is_premium);
+    } catch (error) {
+      console.error('Error loading recommendations:', error);
+    }
+  };
+
+  const handleDailyCheckIn = async () => {
+    if (!user) return;
+    try {
+      const userId = user.user_id || user.id;
+      const result = await streakAPI.checkIn(userId, 'workout');
+      setWorkoutStreak(result.streak);
+      Alert.alert('🎉 Check-in Complete!', `Workout streak: ${result.streak} days!`);
+    } catch (error) {
+      Alert.alert('Error', 'Failed to check in');
     }
   };
 
