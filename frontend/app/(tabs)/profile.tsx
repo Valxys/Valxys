@@ -79,6 +79,7 @@ export default function Profile() {
 
   useEffect(() => {
     loadUser();
+    loadSettings();
   }, []);
 
   const loadUser = async () => {
@@ -93,6 +94,45 @@ export default function Profile() {
     } catch (error) {
       console.error('Error loading user:', error);
     }
+  };
+
+  const loadSettings = async () => {
+    try {
+      const savedNotifications = await AsyncStorage.getItem('notification_settings');
+      const savedGoals = await AsyncStorage.getItem('goals_settings');
+      const savedTheme = await AsyncStorage.getItem('theme_settings');
+      const savedLanguage = await AsyncStorage.getItem('language_settings');
+      
+      if (savedNotifications) setNotifications(JSON.parse(savedNotifications));
+      if (savedGoals) setGoals(JSON.parse(savedGoals));
+      if (savedTheme) setSelectedTheme(savedTheme);
+      if (savedLanguage) setSelectedLanguage(savedLanguage);
+    } catch (error) {
+      console.error('Error loading settings:', error);
+    }
+  };
+
+  const saveNotifications = async (newNotifications: typeof notifications) => {
+    setNotifications(newNotifications);
+    await AsyncStorage.setItem('notification_settings', JSON.stringify(newNotifications));
+  };
+
+  const saveGoals = async (newGoals: typeof goals) => {
+    setGoals(newGoals);
+    await AsyncStorage.setItem('goals_settings', JSON.stringify(newGoals));
+    Alert.alert('Success', 'Goals saved successfully!');
+  };
+
+  const saveTheme = async (themeId: string) => {
+    setSelectedTheme(themeId);
+    await AsyncStorage.setItem('theme_settings', themeId);
+    Alert.alert('Theme Changed', 'Your theme preference has been saved. Some changes may require app restart.');
+  };
+
+  const saveLanguage = async (langId: string) => {
+    setSelectedLanguage(langId);
+    await AsyncStorage.setItem('language_settings', langId);
+    Alert.alert('Language Changed', 'Your language preference has been saved. Full translation support coming soon!');
   };
 
   const getAuthToken = async () => {
