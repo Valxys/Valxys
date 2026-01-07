@@ -11,6 +11,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
 import { Calendar } from 'react-native-calendars';
+import { useRouter } from 'expo-router';
 import axios from 'axios';
 
 const API_URL = process.env.EXPO_PUBLIC_BACKEND_URL + '/api';
@@ -26,7 +27,9 @@ interface DayData {
 }
 
 export default function CalendarScreen() {
+  const router = useRouter();
   const [user, setUser] = useState<any>(null);
+  const [isGuest, setIsGuest] = useState(false);
   const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split('T')[0]);
   const [markedDates, setMarkedDates] = useState<any>({});
   const [dayData, setDayData] = useState<DayData | null>(null);
@@ -40,20 +43,41 @@ export default function CalendarScreen() {
   }, []);
 
   useEffect(() => {
-    if (user) {
+    if (user && !isGuest) {
       loadCalendarData();
     }
-  }, [user, selectedDate, viewMode]);
+  }, [user, selectedDate, viewMode, isGuest]);
 
   const loadUser = async () => {
     try {
       const userData = await AsyncStorage.getItem('user');
+      const guestMode = await AsyncStorage.getItem('guest_mode');
       if (userData) {
-        setUser(JSON.parse(userData));
+        const parsedUser = JSON.parse(userData);
+        setUser(parsedUser);
+        setIsGuest(parsedUser.is_guest === true || guestMode === 'true');
       }
     } catch (error) {
       console.error('Error loading user:', error);
     }
+  };
+
+  const promptSignUp = () => {
+    Alert.alert(
+      'Sign Up Required',
+      'Create a free account to track and view your history. Your data will be saved automatically!',
+      [
+        { text: 'Later', style: 'cancel' },
+        { 
+          text: 'Sign Up', 
+          onPress: async () => {
+            await AsyncStorage.removeItem('guest_mode');
+            await AsyncStorage.removeItem('user');
+            router.replace('/(auth)/register');
+          }
+        }
+      ]
+    );
   };
 
   const getAuthToken = async () => {
