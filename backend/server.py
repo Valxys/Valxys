@@ -2836,6 +2836,18 @@ async def upgrade_subscription(subscription_id: str, current_user: User = Depend
 # Include the router in the main app
 app.include_router(api_router)
 
+# Root endpoint for deployment health checks
+@app.get("/")
+async def root():
+    """Root endpoint for deployment verification"""
+    return {
+        "app": "Lyfe: Calorie Counter API",
+        "version": "1.0.0",
+        "status": "running",
+        "docs": "/docs",
+        "health": "/api/health"
+    }
+
 # Health check endpoint (no auth required)
 @app.get("/api/health")
 async def health_check():
