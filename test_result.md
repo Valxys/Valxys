@@ -357,3 +357,5 @@ agent_communication:
       message: "Initial MVP implementation complete. All core features implemented: authentication, food tracking, barcode scanning, restaurant lookup, subscription plans with pricing ($9.99/month, $79.99/year saving $40), and ad system (3 min for free, 5 min for trial). Ready for backend testing."
     - agent: "testing"
       message: "✅ BACKEND TESTING COMPLETE: All 27 backend API tests passed successfully! Fixed MongoDB ObjectId serialization issue in food logging endpoints. Authentication, food search, barcode lookup, restaurant APIs, food logging (CRUD + daily summary), and subscription management all working correctly. Backend is production-ready."
+    - agent: "testing"
+      message: "✅ NEW FEATURES TESTING COMPLETE: All 16 new backend API tests passed successfully! Weight tracking with BMI calculation, profile management with picture upload, progress photos (upload/retrieve/delete), and steps/miles tracking with personal records all working perfectly. Fixed datetime serialization issue in weight logs endpoint and corrected progress_percentage field name in weight summary. All new APIs are production-ready."
