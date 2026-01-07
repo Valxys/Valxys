@@ -1,483 +1,570 @@
+diff --git a/frontend/app/(auth)/register.tsx b/frontend/app/(auth)/register.tsx
+index 0a0a78c..7073c4d 100644
+--- a/frontend/app/(auth)/register.tsx
++++ b/frontend/app/(auth)/register.tsx
+@@ -32,6 +32,17 @@ export default function Register() {
+   const [loading, setLoading] = useState(false);
+   const [googleLoading, setGoogleLoading] = useState(false);
+ 
++  const processSessionId = async (sessionId: string) => {
++    const response = await axios.post(`${API_URL}/auth/session`, {
++      session_id: sessionId,
++    });
++
++    const userData = response.data;
++    await AsyncStorage.setItem('user', JSON.stringify(userData));
++    await AsyncStorage.setItem('session_token', userData.session_token);
++    router.replace('/(tabs)/home');
++  };
++
+   const handleEmailRegister = async () => {
+     if (!name || !email || !password || !confirmPassword) {
+       Alert.alert('Error', 'Please fill in all fields');
+@@ -58,7 +69,7 @@ export default function Register() {
+ 
+       const userData = response.data;
+       await AsyncStorage.setItem('user', JSON.stringify(userData));
+-      await AsyncStorage.setItem('session_token', userData.id);
++      await AsyncStorage.setItem('session_token', userData.user_id || userData.id);
+       
+       router.replace('/(tabs)/home');
+     } catch (error: any) {
+@@ -71,15 +82,22 @@ export default function Register() {
+   const handleGoogleSignUp = async () => {
+     setGoogleLoading(true);
+     try {
+-      // Use platform-specific redirect URL as per Emergent playbook
+-      const redirectUrl = Platform.OS === 'web'
+-        ? `${process.env.EXPO_PUBLIC_BACKEND_URL}/`
++      // Get the current URL for redirect
++      const currentUrl = Platform.OS === 'web' && typeof window !== 'undefined'
++        ? window.location.origin + window.location.pathname
+         : Linking.createURL('/');
+       
+       // Emergent Auth URL
+-      const authUrl = `${AUTH_URL}/?redirect=${encodeURIComponent(redirectUrl)}`;
++      const authUrl = `${AUTH_URL}/?redirect=${encodeURIComponent(currentUrl)}`;
+       
+-      const result = await WebBrowser.openAuthSessionAsync(authUrl, redirectUrl);
++      if (Platform.OS === 'web') {
++        // On web, redirect directly
++        window.location.href = authUrl;
++        return;
++      }
++      
++      // On mobile, use WebBrowser
++      const result = await WebBrowser.openAuthSessionAsync(authUrl, currentUrl);
+ 
+       if (result.type === 'success' && result.url) {
+         // Parse session_id from both hash and query params
+@@ -93,21 +111,11 @@ export default function Register() {
+         }
+ 
+         if (sessionId) {
+-          // Exchange session_id for session data
+-          const response = await axios.post(`${API_URL}/auth/exchange-session`, {
+-            session_id: sessionId,
+-          });
+-
+-          const userData = response.data;
+-          await AsyncStorage.setItem('user', JSON.stringify(userData));
+-          await AsyncStorage.setItem('session_token', userData.session_token);
+-
+-          router.replace('/(tabs)/home');
++          await processSessionId(sessionId);
+         } else {
+           Alert.alert('Error', 'Authentication failed. No session ID received.');
+         }
+       } else if (result.type === 'cancel') {
+-        // User cancelled - do nothing
+         console.log('User cancelled Google Sign-Up');
+       }
+     } catch (error: any) {
 diff --git a/model.patch b/model.patch
-index def953a..e69de29 100644
+index 0130340..e69de29 100644
 --- a/model.patch
 +++ b/model.patch
-@@ -1,478 +0,0 @@
--diff --git a/backend/server.py b/backend/server.py
--index 0f71693..1c1a451 100644
----- a/backend/server.py
--+++ b/backend/server.py
--@@ -56,6 +56,15 @@ class SessionDataResponse(BaseModel):
--     picture: Optional[str]
--     session_token: str
-- 
--+class UserCreate(BaseModel):
--+    email: EmailStr
--+    password: str
--+    name: str
--+
--+class UserLogin(BaseModel):
--+    email: EmailStr
--+    password: str
--+
-- class FoodItem(BaseModel):
--     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
--     name: str
--@@ -545,6 +554,77 @@ async def exchange_session_id(request: SessionDataRequest):
--         logging.error(f"Session exchange error: {e}")
--         raise HTTPException(status_code=500, detail="Internal server error")
-- 
--+# Legacy Email/Password Auth (for backward compatibility)
--+@api_router.post("/auth/register")
--+async def register_with_email(user: UserCreate):
--+    """Register with email and password"""
--+    existing = await db.users.find_one({"email": user.email}, {"_id": 0})
--+    if existing:
--+        raise HTTPException(status_code=400, detail="Email already registered")
--+    
--+    import hashlib
--+    password_hash = hashlib.sha256(user.password.encode()).hexdigest()
--+    
--+    user_id = f"user_{uuid.uuid4().hex[:12]}"
--+    created_at = datetime.now(timezone.utc)
--+    new_user = {
--+        "user_id": user_id,
--+        "id": user_id,  # Alias for compatibility
--+        "email": user.email,
--+        "password_hash": password_hash,
--+        "name": user.name,
--+        "subscription_type": "free",
--+        "subscription_start": None,
--+        "subscription_end": None,
--+        "daily_food_limit": 10,
--+        "calorie_goal": 2000,
--+        "created_at": created_at
--+    }
--+    await db.users.insert_one(new_user)
--+    
--+    # Return user without password hash and with serializable datetime
--+    return_user = {
--+        "user_id": user_id,
--+        "id": user_id,
--+        "email": user.email,
--+        "name": user.name,
--+        "subscription_type": "free",
--+        "subscription_start": None,
--+        "subscription_end": None,
--+        "daily_food_limit": 10,
--+        "calorie_goal": 2000,
--+        "created_at": created_at.isoformat()
--+    }
--+    return return_user
--+
--+@api_router.post("/auth/login")
--+async def login_with_email(credentials: UserLogin):
--+    """Login with email and password"""
--+    user = await db.users.find_one({"email": credentials.email}, {"_id": 0})
--+    if not user:
--+        raise HTTPException(status_code=401, detail="Invalid credentials")
--+    
--+    import hashlib
--+    password_hash = hashlib.sha256(credentials.password.encode()).hexdigest()
--+    
--+    if user.get("password_hash") != password_hash:
--+        raise HTTPException(status_code=401, detail="Invalid credentials")
--+    
--+    # Return user without password hash and with serializable datetime
--+    return_user = {
--+        "user_id": user["user_id"],
--+        "id": user.get("id", user["user_id"]),
--+        "email": user["email"],
--+        "name": user["name"],
--+        "subscription_type": user.get("subscription_type", "free"),
--+        "subscription_start": user.get("subscription_start"),
--+        "subscription_end": user.get("subscription_end"),
--+        "daily_food_limit": user.get("daily_food_limit", 10),
--+        "calorie_goal": user.get("calorie_goal", 2000),
--+        "created_at": user["created_at"].isoformat() if user.get("created_at") else None
--+    }
--+    return return_user
--+
-- @api_router.get("/auth/me")
-- async def get_me(current_user: User = Depends(require_user)):
--     return current_user
--@@ -822,61 +902,6 @@ async def delete_exercise_log(log_id: str, current_user: User = Depends(require_
--     await db.exercise_logs.delete_one({"id": log_id})
--     return {"message": "Exercise log deleted"}
-- 
---# Exercise Routes
---@api_router.get("/exercises/search")
---async def search_exercises(query: str):
---    query_lower = query.lower()
---    results = [ex for ex in EXERCISE_DATABASE if query_lower in ex["name"].lower() or query_lower in ex["category"].lower()]
---    return results[:30]
---
---@api_router.get("/exercises/categories")
---async def get_exercise_categories():
---    return sorted(list(set([ex["category"] for ex in EXERCISE_DATABASE])))
---
---@api_router.get("/exercises/category/{category}")
---async def get_exercises_by_category(category: str):
---    return [ex for ex in EXERCISE_DATABASE if ex["category"] == category]
---
---@api_router.post("/exercise-logs")
---async def create_exercise_log(log: ExerciseLogCreate, current_user: User = Depends(require_user)):
---    calories_burned = log.duration_minutes * log.calories_per_minute
---    log_obj = ExerciseLog(
---        user_id=log.user_id,
---        exercise_name=log.exercise_name,
---        duration_minutes=log.duration_minutes,
---        calories_burned=calories_burned,
---        category=log.category,
---        intensity=log.intensity
---    )
---    await db.exercise_logs.insert_one(log_obj.dict())
---    return log_obj
---
---@api_router.get("/exercise-logs/{user_id}")
---async def get_exercise_logs(user_id: str, date: Optional[str] = None, current_user: User = Depends(require_user)):
---    if current_user.user_id != user_id:
---        raise HTTPException(status_code=403, detail="Access denied")
---    query = {"user_id": user_id, "date": date if date else datetime.now(timezone.utc).strftime("%Y-%m-%d")}
---    return await db.exercise_logs.find(query, {"_id": 0}).sort("logged_at", -1).to_list(1000)
---
---@api_router.get("/exercise-logs/{user_id}/summary")
---async def get_exercise_summary(user_id: str, date: Optional[str] = None, current_user: User = Depends(require_user)):
---    if current_user.user_id != user_id:
---        raise HTTPException(status_code=403, detail="Access denied")
---    if not date:
---        date = datetime.now(timezone.utc).strftime("%Y-%m-%d")
---    logs = await db.exercise_logs.find({"user_id": user_id, "date": date}, {"_id": 0}).to_list(1000)
---    total_burned = sum(log["calories_burned"] for log in logs)
---    total_duration = sum(log["duration_minutes"] for log in logs)
---    return {"date": date, "total_calories_burned": round(total_burned, 1), "total_duration_minutes": round(total_duration, 1), "exercises_count": len(logs)}
---
---@api_router.delete("/exercise-logs/{log_id}")
---async def delete_exercise_log(log_id: str, current_user: User = Depends(require_user)):
---    log = await db.exercise_logs.find_one({"id": log_id}, {"_id": 0})
---    if not log or log["user_id"] != current_user.user_id:
---        raise HTTPException(status_code=404, detail="Exercise log not found")
---    await db.exercise_logs.delete_one({"id": log_id})
---    return {"message": "Exercise log deleted"}
---
-- # Subscription Routes
-- @api_router.post("/subscription/update")
-- async def update_subscription(sub: SubscriptionUpdate, current_user: User = Depends(require_user)):
+@@ -1,483 +0,0 @@
 -diff --git a/model.patch b/model.patch
--index da93ca4..cf85793 100644
+-index def953a..e69de29 100644
 ---- a/model.patch
 -+++ b/model.patch
--@@ -1,313 +0,0 @@
+-@@ -1,478 +0,0 @@
 --diff --git a/backend/server.py b/backend/server.py
---index 1b0ba59..57f8674 100644
+--index 0f71693..1c1a451 100644
 ----- a/backend/server.py
 --+++ b/backend/server.py
---@@ -308,6 +308,65 @@ MOCK_FOOD_DATABASE = [
---     {"name": "Oreo Cookies", "calories": 160, "protein": 2, "carbs": 25, "fat": 7, "serving_size": "3 cookies", "category": "packaged", "barcode": "044000032326"},
--- ]
+--@@ -56,6 +56,15 @@ class SessionDataResponse(BaseModel):
+--     picture: Optional[str]
+--     session_token: str
 -- 
---+# ==================== EXERCISE DATABASE ====================
+--+class UserCreate(BaseModel):
+--+    email: EmailStr
+--+    password: str
+--+    name: str
 --+
---+EXERCISE_DATABASE = [
---+    # Cardio
---+    {"name": "Running (6 mph)", "calories_per_minute": 10, "category": "cardio", "intensity": "high"},
---+    {"name": "Running (5 mph)", "calories_per_minute": 8, "category": "cardio", "intensity": "moderate"},
---+    {"name": "Jogging", "calories_per_minute": 7, "category": "cardio", "intensity": "moderate"},
---+    {"name": "Walking (4 mph)", "calories_per_minute": 5, "category": "cardio", "intensity": "low"},
---+    {"name": "Walking (3 mph)", "calories_per_minute": 3.5, "category": "cardio", "intensity": "low"},
---+    {"name": "Cycling (moderate)", "calories_per_minute": 8, "category": "cardio", "intensity": "moderate"},
---+    {"name": "Cycling (vigorous)", "calories_per_minute": 12, "category": "cardio", "intensity": "high"},
---+    {"name": "Swimming (moderate)", "calories_per_minute": 9, "category": "cardio", "intensity": "moderate"},
---+    {"name": "Swimming (vigorous)", "calories_per_minute": 13, "category": "cardio", "intensity": "high"},
---+    {"name": "Jump Rope", "calories_per_minute": 12, "category": "cardio", "intensity": "high"},
---+    {"name": "Rowing Machine", "calories_per_minute": 10, "category": "cardio", "intensity": "high"},
---+    {"name": "Elliptical", "calories_per_minute": 8, "category": "cardio", "intensity": "moderate"},
---+    {"name": "Stair Climbing", "calories_per_minute": 9, "category": "cardio", "intensity": "high"},
---+    {"name": "Dancing", "calories_per_minute": 6, "category": "cardio", "intensity": "moderate"},
---+    {"name": "Aerobics", "calories_per_minute": 7, "category": "cardio", "intensity": "moderate"},
---+    
---+    # Strength Training
---+    {"name": "Weight Lifting (moderate)", "calories_per_minute": 4, "category": "strength", "intensity": "moderate"},
---+    {"name": "Weight Lifting (vigorous)", "calories_per_minute": 6, "category": "strength", "intensity": "high"},
---+    {"name": "Push-ups", "calories_per_minute": 7, "category": "strength", "intensity": "moderate"},
---+    {"name": "Pull-ups", "calories_per_minute": 8, "category": "strength", "intensity": "high"},
---+    {"name": "Squats", "calories_per_minute": 5, "category": "strength", "intensity": "moderate"},
---+    {"name": "Lunges", "calories_per_minute": 5, "category": "strength", "intensity": "moderate"},
---+    {"name": "Planks", "calories_per_minute": 4, "category": "strength", "intensity": "moderate"},
---+    {"name": "Burpees", "calories_per_minute": 10, "category": "strength", "intensity": "high"},
---+    {"name": "Mountain Climbers", "calories_per_minute": 8, "category": "strength", "intensity": "high"},
---+    {"name": "Deadlifts", "calories_per_minute": 6, "category": "strength", "intensity": "high"},
---+    
---+    # Sports
---+    {"name": "Basketball", "calories_per_minute": 8, "category": "sports", "intensity": "high"},
---+    {"name": "Soccer", "calories_per_minute": 9, "category": "sports", "intensity": "high"},
---+    {"name": "Tennis", "calories_per_minute": 7, "category": "sports", "intensity": "moderate"},
---+    {"name": "Golf (walking)", "calories_per_minute": 4, "category": "sports", "intensity": "low"},
---+    {"name": "Volleyball", "calories_per_minute": 6, "category": "sports", "intensity": "moderate"},
---+    {"name": "Baseball", "calories_per_minute": 5, "category": "sports", "intensity": "moderate"},
---+    {"name": "Football", "calories_per_minute": 8, "category": "sports", "intensity": "high"},
---+    {"name": "Hockey", "calories_per_minute": 10, "category": "sports", "intensity": "high"},
---+    {"name": "Martial Arts", "calories_per_minute": 10, "category": "sports", "intensity": "high"},
---+    {"name": "Boxing", "calories_per_minute": 12, "category": "sports", "intensity": "high"},
---+    
---+    # Flexibility
---+    {"name": "Yoga", "calories_per_minute": 3, "category": "flexibility", "intensity": "low"},
---+    {"name": "Pilates", "calories_per_minute": 4, "category": "flexibility", "intensity": "low"},
---+    {"name": "Stretching", "calories_per_minute": 2, "category": "flexibility", "intensity": "low"},
---+    {"name": "Tai Chi", "calories_per_minute": 3, "category": "flexibility", "intensity": "low"},
---+    
---+    # Daily Activities
---+    {"name": "Cleaning House", "calories_per_minute": 3.5, "category": "daily", "intensity": "low"},
---+    {"name": "Gardening", "calories_per_minute": 4, "category": "daily", "intensity": "moderate"},
---+    {"name": "Mowing Lawn", "calories_per_minute": 5, "category": "daily", "intensity": "moderate"},
---+    {"name": "Playing with Kids", "calories_per_minute": 4, "category": "daily", "intensity": "moderate"},
---+    {"name": "Shopping", "calories_per_minute": 2.5, "category": "daily", "intensity": "low"},
---+    {"name": "Cooking", "calories_per_minute": 2, "category": "daily", "intensity": "low"},
---+]
+--+class UserLogin(BaseModel):
+--+    email: EmailStr
+--+    password: str
 --+
--- # ==================== AI FOOD SEARCH HELPER ====================
--- 
--- async def ai_search_food(query: str) -> dict:
---@@ -426,7 +485,7 @@ async def exchange_session_id(request: SessionDataRequest):
---                 session_token=session_token
---             )
---             
----    except httpx.RequestError as e:
---+    except httpx.RequestError:
---         raise HTTPException(status_code=503, detail="Authentication service unavailable")
---     except Exception as e:
+-- class FoodItem(BaseModel):
+--     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+--     name: str
+--@@ -545,6 +554,77 @@ async def exchange_session_id(request: SessionDataRequest):
 --         logging.error(f"Session exchange error: {e}")
---@@ -584,6 +643,121 @@ async def delete_food_log(log_id: str, current_user: User = Depends(require_user
---     await db.food_logs.delete_one({"id": log_id})
---     return {"message": "Food log deleted"}
+--         raise HTTPException(status_code=500, detail="Internal server error")
 -- 
---+# Exercise Routes
---+@api_router.get("/exercises/search")
---+async def search_exercises(query: str):
---+    """Search exercises by name or category"""
---+    query_lower = query.lower()
---+    results = [
---+        exercise for exercise in EXERCISE_DATABASE
---+        if query_lower in exercise["name"].lower() or 
---+           query_lower in exercise["category"].lower() or
---+           query_lower in exercise["intensity"].lower()
---+    ]
---+    return results[:30]
---+
---+@api_router.get("/exercises/categories")
---+async def get_exercise_categories():
---+    """Get all exercise categories"""
---+    categories = list(set([exercise["category"] for exercise in EXERCISE_DATABASE]))
---+    return sorted(categories)
---+
---+@api_router.get("/exercises/category/{category}")
---+async def get_exercises_by_category(category: str):
---+    """Get exercises by category"""
---+    exercises = [exercise for exercise in EXERCISE_DATABASE if exercise["category"] == category]
---+    return exercises
---+
---+@api_router.post("/exercise-logs")
---+async def create_exercise_log(log: ExerciseLogCreate, current_user: User = Depends(require_user)):
---+    """Log an exercise"""
---+    # Calculate calories burned
---+    calories_burned = log.duration_minutes * log.calories_per_minute
+--+# Legacy Email/Password Auth (for backward compatibility)
+--+@api_router.post("/auth/register")
+--+async def register_with_email(user: UserCreate):
+--+    """Register with email and password"""
+--+    existing = await db.users.find_one({"email": user.email}, {"_id": 0})
+--+    if existing:
+--+        raise HTTPException(status_code=400, detail="Email already registered")
 --+    
---+    log_obj = ExerciseLog(
---+        user_id=log.user_id,
---+        exercise_name=log.exercise_name,
---+        duration_minutes=log.duration_minutes,
---+        calories_burned=calories_burned,
---+        category=log.category,
---+        intensity=log.intensity
---+    )
+--+    import hashlib
+--+    password_hash = hashlib.sha256(user.password.encode()).hexdigest()
 --+    
---+    await db.exercise_logs.insert_one(log_obj.dict())
---+    
---+    # Create notification
---+    notification = {
---+        "id": str(uuid.uuid4()),
---+        "user_id": current_user.user_id,
---+        "title": "Exercise Logged",
---+        "body": f"Completed {log.exercise_name} for {log.duration_minutes} minutes ({calories_burned:.0f} calories burned)",
---+        "read": False,
---+        "created_at": datetime.now(timezone.utc)
+--+    user_id = f"user_{uuid.uuid4().hex[:12]}"
+--+    created_at = datetime.now(timezone.utc)
+--+    new_user = {
+--+        "user_id": user_id,
+--+        "id": user_id,  # Alias for compatibility
+--+        "email": user.email,
+--+        "password_hash": password_hash,
+--+        "name": user.name,
+--+        "subscription_type": "free",
+--+        "subscription_start": None,
+--+        "subscription_end": None,
+--+        "daily_food_limit": 10,
+--+        "calorie_goal": 2000,
+--+        "created_at": created_at
 --+    }
---+    await db.notifications.insert_one(notification)
+--+    await db.users.insert_one(new_user)
 --+    
---+    return log_obj
---+
---+@api_router.get("/exercise-logs/{user_id}")
---+async def get_exercise_logs(user_id: str, date: Optional[str] = None, current_user: User = Depends(require_user)):
---+    """Get exercise logs for a user"""
---+    if current_user.user_id != user_id:
---+        raise HTTPException(status_code=403, detail="Access denied")
---+    
---+    query = {"user_id": user_id}
---+    if date:
---+        query["date"] = date
---+    else:
---+        query["date"] = datetime.now(timezone.utc).strftime("%Y-%m-%d")
---+    
---+    logs = await db.exercise_logs.find(query, {"_id": 0}).sort("logged_at", -1).to_list(1000)
---+    return logs
---+
---+@api_router.get("/exercise-logs/{user_id}/summary")
---+async def get_exercise_summary(user_id: str, date: Optional[str] = None, current_user: User = Depends(require_user)):
---+    """Get daily exercise summary"""
---+    if current_user.user_id != user_id:
---+        raise HTTPException(status_code=403, detail="Access denied")
---+    
---+    if not date:
---+        date = datetime.now(timezone.utc).strftime("%Y-%m-%d")
---+    
---+    logs = await db.exercise_logs.find({"user_id": user_id, "date": date}, {"_id": 0}).to_list(1000)
---+    
---+    total_calories_burned = sum(log["calories_burned"] for log in logs)
---+    total_duration = sum(log["duration_minutes"] for log in logs)
---+    
---+    # Group by category
---+    categories = {}
---+    for log in logs:
---+        category = log["category"]
---+        if category not in categories:
---+            categories[category] = {"count": 0, "duration": 0, "calories": 0}
---+        categories[category]["count"] += 1
---+        categories[category]["duration"] += log["duration_minutes"]
---+        categories[category]["calories"] += log["calories_burned"]
---+    
---+    return {
---+        "date": date,
---+        "total_calories_burned": round(total_calories_burned, 1),
---+        "total_duration_minutes": round(total_duration, 1),
---+        "exercises_count": len(logs),
---+        "categories": categories
+--+    # Return user without password hash and with serializable datetime
+--+    return_user = {
+--+        "user_id": user_id,
+--+        "id": user_id,
+--+        "email": user.email,
+--+        "name": user.name,
+--+        "subscription_type": "free",
+--+        "subscription_start": None,
+--+        "subscription_end": None,
+--+        "daily_food_limit": 10,
+--+        "calorie_goal": 2000,
+--+        "created_at": created_at.isoformat()
 --+    }
+--+    return return_user
 --+
---+@api_router.delete("/exercise-logs/{log_id}")
---+async def delete_exercise_log(log_id: str, current_user: User = Depends(require_user)):
---+    """Delete an exercise log"""
---+    log = await db.exercise_logs.find_one({"id": log_id}, {"_id": 0})
---+    if not log:
---+        raise HTTPException(status_code=404, detail="Exercise log not found")
+--+@api_router.post("/auth/login")
+--+async def login_with_email(credentials: UserLogin):
+--+    """Login with email and password"""
+--+    user = await db.users.find_one({"email": credentials.email}, {"_id": 0})
+--+    if not user:
+--+        raise HTTPException(status_code=401, detail="Invalid credentials")
 --+    
---+    if log["user_id"] != current_user.user_id:
---+        raise HTTPException(status_code=403, detail="Access denied")
+--+    import hashlib
+--+    password_hash = hashlib.sha256(credentials.password.encode()).hexdigest()
 --+    
---+    await db.exercise_logs.delete_one({"id": log_id})
---+    return {"message": "Exercise log deleted"}
+--+    if user.get("password_hash") != password_hash:
+--+        raise HTTPException(status_code=401, detail="Invalid credentials")
+--+    
+--+    # Return user without password hash and with serializable datetime
+--+    return_user = {
+--+        "user_id": user["user_id"],
+--+        "id": user.get("id", user["user_id"]),
+--+        "email": user["email"],
+--+        "name": user["name"],
+--+        "subscription_type": user.get("subscription_type", "free"),
+--+        "subscription_start": user.get("subscription_start"),
+--+        "subscription_end": user.get("subscription_end"),
+--+        "daily_food_limit": user.get("daily_food_limit", 10),
+--+        "calorie_goal": user.get("calorie_goal", 2000),
+--+        "created_at": user["created_at"].isoformat() if user.get("created_at") else None
+--+    }
+--+    return return_user
 --+
+-- @api_router.get("/auth/me")
+-- async def get_me(current_user: User = Depends(require_user)):
+--     return current_user
+--@@ -822,61 +902,6 @@ async def delete_exercise_log(log_id: str, current_user: User = Depends(require_
+--     await db.exercise_logs.delete_one({"id": log_id})
+--     return {"message": "Exercise log deleted"}
+-- 
+---# Exercise Routes
+---@api_router.get("/exercises/search")
+---async def search_exercises(query: str):
+---    query_lower = query.lower()
+---    results = [ex for ex in EXERCISE_DATABASE if query_lower in ex["name"].lower() or query_lower in ex["category"].lower()]
+---    return results[:30]
+---
+---@api_router.get("/exercises/categories")
+---async def get_exercise_categories():
+---    return sorted(list(set([ex["category"] for ex in EXERCISE_DATABASE])))
+---
+---@api_router.get("/exercises/category/{category}")
+---async def get_exercises_by_category(category: str):
+---    return [ex for ex in EXERCISE_DATABASE if ex["category"] == category]
+---
+---@api_router.post("/exercise-logs")
+---async def create_exercise_log(log: ExerciseLogCreate, current_user: User = Depends(require_user)):
+---    calories_burned = log.duration_minutes * log.calories_per_minute
+---    log_obj = ExerciseLog(
+---        user_id=log.user_id,
+---        exercise_name=log.exercise_name,
+---        duration_minutes=log.duration_minutes,
+---        calories_burned=calories_burned,
+---        category=log.category,
+---        intensity=log.intensity
+---    )
+---    await db.exercise_logs.insert_one(log_obj.dict())
+---    return log_obj
+---
+---@api_router.get("/exercise-logs/{user_id}")
+---async def get_exercise_logs(user_id: str, date: Optional[str] = None, current_user: User = Depends(require_user)):
+---    if current_user.user_id != user_id:
+---        raise HTTPException(status_code=403, detail="Access denied")
+---    query = {"user_id": user_id, "date": date if date else datetime.now(timezone.utc).strftime("%Y-%m-%d")}
+---    return await db.exercise_logs.find(query, {"_id": 0}).sort("logged_at", -1).to_list(1000)
+---
+---@api_router.get("/exercise-logs/{user_id}/summary")
+---async def get_exercise_summary(user_id: str, date: Optional[str] = None, current_user: User = Depends(require_user)):
+---    if current_user.user_id != user_id:
+---        raise HTTPException(status_code=403, detail="Access denied")
+---    if not date:
+---        date = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+---    logs = await db.exercise_logs.find({"user_id": user_id, "date": date}, {"_id": 0}).to_list(1000)
+---    total_burned = sum(log["calories_burned"] for log in logs)
+---    total_duration = sum(log["duration_minutes"] for log in logs)
+---    return {"date": date, "total_calories_burned": round(total_burned, 1), "total_duration_minutes": round(total_duration, 1), "exercises_count": len(logs)}
+---
+---@api_router.delete("/exercise-logs/{log_id}")
+---async def delete_exercise_log(log_id: str, current_user: User = Depends(require_user)):
+---    log = await db.exercise_logs.find_one({"id": log_id}, {"_id": 0})
+---    if not log or log["user_id"] != current_user.user_id:
+---        raise HTTPException(status_code=404, detail="Exercise log not found")
+---    await db.exercise_logs.delete_one({"id": log_id})
+---    return {"message": "Exercise log deleted"}
+---
 -- # Subscription Routes
 -- @api_router.post("/subscription/update")
 -- async def update_subscription(sub: SubscriptionUpdate, current_user: User = Depends(require_user)):
 --diff --git a/model.patch b/model.patch
---index 8cd45bc..ed72e75 100644
+--index da93ca4..cf85793 100644
 ----- a/model.patch
 --+++ b/model.patch
---@@ -1,107 +0,0 @@
+--@@ -1,313 +0,0 @@
+---diff --git a/backend/server.py b/backend/server.py
+---index 1b0ba59..57f8674 100644
+------ a/backend/server.py
+---+++ b/backend/server.py
+---@@ -308,6 +308,65 @@ MOCK_FOOD_DATABASE = [
+---     {"name": "Oreo Cookies", "calories": 160, "protein": 2, "carbs": 25, "fat": 7, "serving_size": "3 cookies", "category": "packaged", "barcode": "044000032326"},
+--- ]
+--- 
+---+# ==================== EXERCISE DATABASE ====================
+---+
+---+EXERCISE_DATABASE = [
+---+    # Cardio
+---+    {"name": "Running (6 mph)", "calories_per_minute": 10, "category": "cardio", "intensity": "high"},
+---+    {"name": "Running (5 mph)", "calories_per_minute": 8, "category": "cardio", "intensity": "moderate"},
+---+    {"name": "Jogging", "calories_per_minute": 7, "category": "cardio", "intensity": "moderate"},
+---+    {"name": "Walking (4 mph)", "calories_per_minute": 5, "category": "cardio", "intensity": "low"},
+---+    {"name": "Walking (3 mph)", "calories_per_minute": 3.5, "category": "cardio", "intensity": "low"},
+---+    {"name": "Cycling (moderate)", "calories_per_minute": 8, "category": "cardio", "intensity": "moderate"},
+---+    {"name": "Cycling (vigorous)", "calories_per_minute": 12, "category": "cardio", "intensity": "high"},
+---+    {"name": "Swimming (moderate)", "calories_per_minute": 9, "category": "cardio", "intensity": "moderate"},
+---+    {"name": "Swimming (vigorous)", "calories_per_minute": 13, "category": "cardio", "intensity": "high"},
+---+    {"name": "Jump Rope", "calories_per_minute": 12, "category": "cardio", "intensity": "high"},
+---+    {"name": "Rowing Machine", "calories_per_minute": 10, "category": "cardio", "intensity": "high"},
+---+    {"name": "Elliptical", "calories_per_minute": 8, "category": "cardio", "intensity": "moderate"},
+---+    {"name": "Stair Climbing", "calories_per_minute": 9, "category": "cardio", "intensity": "high"},
+---+    {"name": "Dancing", "calories_per_minute": 6, "category": "cardio", "intensity": "moderate"},
+---+    {"name": "Aerobics", "calories_per_minute": 7, "category": "cardio", "intensity": "moderate"},
+---+    
+---+    # Strength Training
+---+    {"name": "Weight Lifting (moderate)", "calories_per_minute": 4, "category": "strength", "intensity": "moderate"},
+---+    {"name": "Weight Lifting (vigorous)", "calories_per_minute": 6, "category": "strength", "intensity": "high"},
+---+    {"name": "Push-ups", "calories_per_minute": 7, "category": "strength", "intensity": "moderate"},
+---+    {"name": "Pull-ups", "calories_per_minute": 8, "category": "strength", "intensity": "high"},
+---+    {"name": "Squats", "calories_per_minute": 5, "category": "strength", "intensity": "moderate"},
+---+    {"name": "Lunges", "calories_per_minute": 5, "category": "strength", "intensity": "moderate"},
+---+    {"name": "Planks", "calories_per_minute": 4, "category": "strength", "intensity": "moderate"},
+---+    {"name": "Burpees", "calories_per_minute": 10, "category": "strength", "intensity": "high"},
+---+    {"name": "Mountain Climbers", "calories_per_minute": 8, "category": "strength", "intensity": "high"},
+---+    {"name": "Deadlifts", "calories_per_minute": 6, "category": "strength", "intensity": "high"},
+---+    
+---+    # Sports
+---+    {"name": "Basketball", "calories_per_minute": 8, "category": "sports", "intensity": "high"},
+---+    {"name": "Soccer", "calories_per_minute": 9, "category": "sports", "intensity": "high"},
+---+    {"name": "Tennis", "calories_per_minute": 7, "category": "sports", "intensity": "moderate"},
+---+    {"name": "Golf (walking)", "calories_per_minute": 4, "category": "sports", "intensity": "low"},
+---+    {"name": "Volleyball", "calories_per_minute": 6, "category": "sports", "intensity": "moderate"},
+---+    {"name": "Baseball", "calories_per_minute": 5, "category": "sports", "intensity": "moderate"},
+---+    {"name": "Football", "calories_per_minute": 8, "category": "sports", "intensity": "high"},
+---+    {"name": "Hockey", "calories_per_minute": 10, "category": "sports", "intensity": "high"},
+---+    {"name": "Martial Arts", "calories_per_minute": 10, "category": "sports", "intensity": "high"},
+---+    {"name": "Boxing", "calories_per_minute": 12, "category": "sports", "intensity": "high"},
+---+    
+---+    # Flexibility
+---+    {"name": "Yoga", "calories_per_minute": 3, "category": "flexibility", "intensity": "low"},
+---+    {"name": "Pilates", "calories_per_minute": 4, "category": "flexibility", "intensity": "low"},
+---+    {"name": "Stretching", "calories_per_minute": 2, "category": "flexibility", "intensity": "low"},
+---+    {"name": "Tai Chi", "calories_per_minute": 3, "category": "flexibility", "intensity": "low"},
+---+    
+---+    # Daily Activities
+---+    {"name": "Cleaning House", "calories_per_minute": 3.5, "category": "daily", "intensity": "low"},
+---+    {"name": "Gardening", "calories_per_minute": 4, "category": "daily", "intensity": "moderate"},
+---+    {"name": "Mowing Lawn", "calories_per_minute": 5, "category": "daily", "intensity": "moderate"},
+---+    {"name": "Playing with Kids", "calories_per_minute": 4, "category": "daily", "intensity": "moderate"},
+---+    {"name": "Shopping", "calories_per_minute": 2.5, "category": "daily", "intensity": "low"},
+---+    {"name": "Cooking", "calories_per_minute": 2, "category": "daily", "intensity": "low"},
+---+]
+---+
+--- # ==================== AI FOOD SEARCH HELPER ====================
+--- 
+--- async def ai_search_food(query: str) -> dict:
+---@@ -426,7 +485,7 @@ async def exchange_session_id(request: SessionDataRequest):
+---                 session_token=session_token
+---             )
+---             
+----    except httpx.RequestError as e:
+---+    except httpx.RequestError:
+---         raise HTTPException(status_code=503, detail="Authentication service unavailable")
+---     except Exception as e:
+---         logging.error(f"Session exchange error: {e}")
+---@@ -584,6 +643,121 @@ async def delete_food_log(log_id: str, current_user: User = Depends(require_user
+---     await db.food_logs.delete_one({"id": log_id})
+---     return {"message": "Food log deleted"}
+--- 
+---+# Exercise Routes
+---+@api_router.get("/exercises/search")
+---+async def search_exercises(query: str):
+---+    """Search exercises by name or category"""
+---+    query_lower = query.lower()
+---+    results = [
+---+        exercise for exercise in EXERCISE_DATABASE
+---+        if query_lower in exercise["name"].lower() or 
+---+           query_lower in exercise["category"].lower() or
+---+           query_lower in exercise["intensity"].lower()
+---+    ]
+---+    return results[:30]
+---+
+---+@api_router.get("/exercises/categories")
+---+async def get_exercise_categories():
+---+    """Get all exercise categories"""
+---+    categories = list(set([exercise["category"] for exercise in EXERCISE_DATABASE]))
+---+    return sorted(categories)
+---+
+---+@api_router.get("/exercises/category/{category}")
+---+async def get_exercises_by_category(category: str):
+---+    """Get exercises by category"""
+---+    exercises = [exercise for exercise in EXERCISE_DATABASE if exercise["category"] == category]
+---+    return exercises
+---+
+---+@api_router.post("/exercise-logs")
+---+async def create_exercise_log(log: ExerciseLogCreate, current_user: User = Depends(require_user)):
+---+    """Log an exercise"""
+---+    # Calculate calories burned
+---+    calories_burned = log.duration_minutes * log.calories_per_minute
+---+    
+---+    log_obj = ExerciseLog(
+---+        user_id=log.user_id,
+---+        exercise_name=log.exercise_name,
+---+        duration_minutes=log.duration_minutes,
+---+        calories_burned=calories_burned,
+---+        category=log.category,
+---+        intensity=log.intensity
+---+    )
+---+    
+---+    await db.exercise_logs.insert_one(log_obj.dict())
+---+    
+---+    # Create notification
+---+    notification = {
+---+        "id": str(uuid.uuid4()),
+---+        "user_id": current_user.user_id,
+---+        "title": "Exercise Logged",
+---+        "body": f"Completed {log.exercise_name} for {log.duration_minutes} minutes ({calories_burned:.0f} calories burned)",
+---+        "read": False,
+---+        "created_at": datetime.now(timezone.utc)
+---+    }
+---+    await db.notifications.insert_one(notification)
+---+    
+---+    return log_obj
+---+
+---+@api_router.get("/exercise-logs/{user_id}")
+---+async def get_exercise_logs(user_id: str, date: Optional[str] = None, current_user: User = Depends(require_user)):
+---+    """Get exercise logs for a user"""
+---+    if current_user.user_id != user_id:
+---+        raise HTTPException(status_code=403, detail="Access denied")
+---+    
+---+    query = {"user_id": user_id}
+---+    if date:
+---+        query["date"] = date
+---+    else:
+---+        query["date"] = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+---+    
+---+    logs = await db.exercise_logs.find(query, {"_id": 0}).sort("logged_at", -1).to_list(1000)
+---+    return logs
+---+
+---+@api_router.get("/exercise-logs/{user_id}/summary")
+---+async def get_exercise_summary(user_id: str, date: Optional[str] = None, current_user: User = Depends(require_user)):
+---+    """Get daily exercise summary"""
+---+    if current_user.user_id != user_id:
+---+        raise HTTPException(status_code=403, detail="Access denied")
+---+    
+---+    if not date:
+---+        date = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+---+    
+---+    logs = await db.exercise_logs.find({"user_id": user_id, "date": date}, {"_id": 0}).to_list(1000)
+---+    
+---+    total_calories_burned = sum(log["calories_burned"] for log in logs)
+---+    total_duration = sum(log["duration_minutes"] for log in logs)
+---+    
+---+    # Group by category
+---+    categories = {}
+---+    for log in logs:
+---+        category = log["category"]
+---+        if category not in categories:
+---+            categories[category] = {"count": 0, "duration": 0, "calories": 0}
+---+        categories[category]["count"] += 1
+---+        categories[category]["duration"] += log["duration_minutes"]
+---+        categories[category]["calories"] += log["calories_burned"]
+---+    
+---+    return {
+---+        "date": date,
+---+        "total_calories_burned": round(total_calories_burned, 1),
+---+        "total_duration_minutes": round(total_duration, 1),
+---+        "exercises_count": len(logs),
+---+        "categories": categories
+---+    }
+---+
+---+@api_router.delete("/exercise-logs/{log_id}")
+---+async def delete_exercise_log(log_id: str, current_user: User = Depends(require_user)):
+---+    """Delete an exercise log"""
+---+    log = await db.exercise_logs.find_one({"id": log_id}, {"_id": 0})
+---+    if not log:
+---+        raise HTTPException(status_code=404, detail="Exercise log not found")
+---+    
+---+    if log["user_id"] != current_user.user_id:
+---+        raise HTTPException(status_code=403, detail="Access denied")
+---+    
+---+    await db.exercise_logs.delete_one({"id": log_id})
+---+    return {"message": "Exercise log deleted"}
+---+
+--- # Subscription Routes
+--- @api_router.post("/subscription/update")
+--- async def update_subscription(sub: SubscriptionUpdate, current_user: User = Depends(require_user)):
 ---diff --git a/model.patch b/model.patch
----index 240966c..e69de29 100644
+---index 8cd45bc..ed72e75 100644
 ------ a/model.patch
 ---+++ b/model.patch
----@@ -1,102 +0,0 @@
-----diff --git a/backend/server.py b/backend/server.py
-----index b23d58b..d4eb8cc 100644
-------- a/backend/server.py
-----+++ b/backend/server.py
-----@@ -269,7 +269,7 @@ async def get_food_logs(user_id: str, date: Optional[str] = None):
-----     else:
-----         query["date"] = datetime.utcnow().strftime("%Y-%m-%d")
-----     
------    logs = await db.food_logs.find(query).sort("logged_at", -1).to_list(1000)
-----+    logs = await db.food_logs.find(query, {"_id": 0}).sort("logged_at", -1).to_list(1000)
-----     return logs
----- 
----- @api_router.get("/food-logs/{user_id}/summary")
-----@@ -277,7 +277,7 @@ async def get_daily_summary(user_id: str, date: Optional[str] = None):
-----     if not date:
-----         date = datetime.utcnow().strftime("%Y-%m-%d")
-----     
------    logs = await db.food_logs.find({"user_id": user_id, "date": date}).to_list(1000)
-----+    logs = await db.food_logs.find({"user_id": user_id, "date": date}, {"_id": 0}).to_list(1000)
-----     
-----     total_calories = sum(log["calories"] * log.get("quantity", 1) for log in logs)
-----     total_protein = sum(log.get("protein", 0) * log.get("quantity", 1) for log in logs)
-----diff --git a/test_result.md b/test_result.md
-----index b63d2cb..b465542 100644
-------- a/test_result.md
-----+++ b/test_result.md
-----@@ -135,11 +135,14 @@ backend:
-----     file: "/app/backend/server.py"
-----     stuck_count: 0
-----     priority: "high"
------    needs_retesting: true
-----+    needs_retesting: false
-----     status_history:
-----         - working: true
-----           agent: "main"
-----           comment: "Implemented barcode lookup endpoint. Mock barcodes available for common packaged foods."
-----+        - working: true
-----+          agent: "testing"
-----+          comment: "✅ TESTED: All barcode lookup functionality working correctly. Valid barcodes (049000042566, 028400056212, 040000516538) return correct food data with nutrition info. Invalid barcodes properly return 404."
-----           
-----   - task: "Restaurant food lookup API"
-----     implemented: true
-----@@ -147,35 +150,44 @@ backend:
-----     file: "/app/backend/server.py"
-----     stuck_count: 0
-----     priority: "high"
------    needs_retesting: true
-----+    needs_retesting: false
-----     status_history:
-----         - working: true
-----           agent: "main"
-----           comment: "Implemented restaurant list and restaurant-specific food lookup endpoints."
-----+        - working: true
-----+          agent: "testing"
-----+          comment: "✅ TESTED: Restaurant APIs working perfectly. Returns 5 restaurants (McDonald's, Subway, Starbucks, Pizza Hut, Chipotle). All restaurant menu items include complete nutrition data (calories, protein, carbs, fat, serving_size)."
-----           
-----   - task: "Food logging (CRUD operations)"
-----     implemented: true
------    working: "NA"
-----+    working: true
-----     file: "/app/backend/server.py"
-----     stuck_count: 0
-----     priority: "high"
------    needs_retesting: true
-----+    needs_retesting: false
-----     status_history:
-----         - working: "NA"
-----           agent: "main"
-----           comment: "Implemented create, read, delete food log endpoints with daily summary calculations."
-----+        - working: true
-----+          agent: "testing"
-----+          comment: "✅ TESTED: All food logging APIs working correctly. Fixed MongoDB ObjectId serialization issue. Create, read (today/specific date), delete, and daily summary all functional. Calculations verified (calories, protein, carbs, fat multiplied by quantity)."
-----           
-----   - task: "Subscription management"
-----     implemented: true
------    working: "NA"
-----+    working: true
-----     file: "/app/backend/server.py"
-----     stuck_count: 0
-----     priority: "medium"
------    needs_retesting: true
-----+    needs_retesting: false
-----     status_history:
-----         - working: "NA"
-----           agent: "main"
-----           comment: "Implemented subscription update endpoint supporting trial, monthly, and yearly plans with proper date calculations."
-----+        - working: true
-----+          agent: "testing"
-----+          comment: "✅ TESTED: Subscription management working perfectly. Successfully tested trial (7 days), monthly (30 days), and yearly (365 days) subscriptions. Date calculations correct, subscription_start and subscription_end fields properly set."
----- 
----- frontend:
-----   - task: "Authentication screens (login/register)"
-----@@ -282,4 +294,6 @@ test_plan:
----- 
----- agent_communication:
-----     - agent: "main"
------      message: "Initial MVP implementation complete. All core features implemented: authentication, food tracking, barcode scanning, restaurant lookup, subscription plans with pricing ($9.99/month, $79.99/year saving $40), and ad system (3 min for free, 5 min for trial). Ready for backend testing."
-----\ No newline at end of file
-----+      message: "Initial MVP implementation complete. All core features implemented: authentication, food tracking, barcode scanning, restaurant lookup, subscription plans with pricing ($9.99/month, $79.99/year saving $40), and ad system (3 min for free, 5 min for trial). Ready for backend testing."
-----+    - agent: "testing"
-----+      message: "✅ BACKEND TESTING COMPLETE: All 27 backend API tests passed successfully! Fixed MongoDB ObjectId serialization issue in food logging endpoints. Authentication, food search, barcode lookup, restaurant APIs, food logging (CRUD + daily summary), and subscription management all working correctly. Backend is production-ready."
-----\ No newline at end of file
+---@@ -1,107 +0,0 @@
+----diff --git a/model.patch b/model.patch
+----index 240966c..e69de29 100644
+------- a/model.patch
+----+++ b/model.patch
+----@@ -1,102 +0,0 @@
+-----diff --git a/backend/server.py b/backend/server.py
+-----index b23d58b..d4eb8cc 100644
+-------- a/backend/server.py
+-----+++ b/backend/server.py
+-----@@ -269,7 +269,7 @@ async def get_food_logs(user_id: str, date: Optional[str] = None):
+-----     else:
+-----         query["date"] = datetime.utcnow().strftime("%Y-%m-%d")
+-----     
+------    logs = await db.food_logs.find(query).sort("logged_at", -1).to_list(1000)
+-----+    logs = await db.food_logs.find(query, {"_id": 0}).sort("logged_at", -1).to_list(1000)
+-----     return logs
+----- 
+----- @api_router.get("/food-logs/{user_id}/summary")
+-----@@ -277,7 +277,7 @@ async def get_daily_summary(user_id: str, date: Optional[str] = None):
+-----     if not date:
+-----         date = datetime.utcnow().strftime("%Y-%m-%d")
+-----     
+------    logs = await db.food_logs.find({"user_id": user_id, "date": date}).to_list(1000)
+-----+    logs = await db.food_logs.find({"user_id": user_id, "date": date}, {"_id": 0}).to_list(1000)
+-----     
+-----     total_calories = sum(log["calories"] * log.get("quantity", 1) for log in logs)
+-----     total_protein = sum(log.get("protein", 0) * log.get("quantity", 1) for log in logs)
+-----diff --git a/test_result.md b/test_result.md
+-----index b63d2cb..b465542 100644
+-------- a/test_result.md
+-----+++ b/test_result.md
+-----@@ -135,11 +135,14 @@ backend:
+-----     file: "/app/backend/server.py"
+-----     stuck_count: 0
+-----     priority: "high"
+------    needs_retesting: true
+-----+    needs_retesting: false
+-----     status_history:
+-----         - working: true
+-----           agent: "main"
+-----           comment: "Implemented barcode lookup endpoint. Mock barcodes available for common packaged foods."
+-----+        - working: true
+-----+          agent: "testing"
+-----+          comment: "✅ TESTED: All barcode lookup functionality working correctly. Valid barcodes (049000042566, 028400056212, 040000516538) return correct food data with nutrition info. Invalid barcodes properly return 404."
+-----           
+-----   - task: "Restaurant food lookup API"
+-----     implemented: true
+-----@@ -147,35 +150,44 @@ backend:
+-----     file: "/app/backend/server.py"
+-----     stuck_count: 0
+-----     priority: "high"
+------    needs_retesting: true
+-----+    needs_retesting: false
+-----     status_history:
+-----         - working: true
+-----           agent: "main"
+-----           comment: "Implemented restaurant list and restaurant-specific food lookup endpoints."
+-----+        - working: true
+-----+          agent: "testing"
+-----+          comment: "✅ TESTED: Restaurant APIs working perfectly. Returns 5 restaurants (McDonald's, Subway, Starbucks, Pizza Hut, Chipotle). All restaurant menu items include complete nutrition data (calories, protein, carbs, fat, serving_size)."
+-----           
+-----   - task: "Food logging (CRUD operations)"
+-----     implemented: true
+------    working: "NA"
+-----+    working: true
+-----     file: "/app/backend/server.py"
+-----     stuck_count: 0
+-----     priority: "high"
+------    needs_retesting: true
+-----+    needs_retesting: false
+-----     status_history:
+-----         - working: "NA"
+-----           agent: "main"
+-----           comment: "Implemented create, read, delete food log endpoints with daily summary calculations."
+-----+        - working: true
+-----+          agent: "testing"
+-----+          comment: "✅ TESTED: All food logging APIs working correctly. Fixed MongoDB ObjectId serialization issue. Create, read (today/specific date), delete, and daily summary all functional. Calculations verified (calories, protein, carbs, fat multiplied by quantity)."
+-----           
+-----   - task: "Subscription management"
+-----     implemented: true
+------    working: "NA"
+-----+    working: true
+-----     file: "/app/backend/server.py"
+-----     stuck_count: 0
+-----     priority: "medium"
+------    needs_retesting: true
+-----+    needs_retesting: false
+-----     status_history:
+-----         - working: "NA"
+-----           agent: "main"
+-----           comment: "Implemented subscription update endpoint supporting trial, monthly, and yearly plans with proper date calculations."
+-----+        - working: true
+-----+          agent: "testing"
+-----+          comment: "✅ TESTED: Subscription management working perfectly. Successfully tested trial (7 days), monthly (30 days), and yearly (365 days) subscriptions. Date calculations correct, subscription_start and subscription_end fields properly set."
+----- 
+----- frontend:
+-----   - task: "Authentication screens (login/register)"
+-----@@ -282,4 +294,6 @@ test_plan:
+----- 
+----- agent_communication:
+-----     - agent: "main"
+------      message: "Initial MVP implementation complete. All core features implemented: authentication, food tracking, barcode scanning, restaurant lookup, subscription plans with pricing ($9.99/month, $79.99/year saving $40), and ad system (3 min for free, 5 min for trial). Ready for backend testing."
+-----\ No newline at end of file
+-----+      message: "Initial MVP implementation complete. All core features implemented: authentication, food tracking, barcode scanning, restaurant lookup, subscription plans with pricing ($9.99/month, $79.99/year saving $40), and ad system (3 min for free, 5 min for trial). Ready for backend testing."
+-----+    - agent: "testing"
+-----+      message: "✅ BACKEND TESTING COMPLETE: All 27 backend API tests passed successfully! Fixed MongoDB ObjectId serialization issue in food logging endpoints. Authentication, food search, barcode lookup, restaurant APIs, food logging (CRUD + daily summary), and subscription management all working correctly. Backend is production-ready."
+-----\ No newline at end of file
