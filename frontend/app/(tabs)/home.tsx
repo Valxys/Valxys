@@ -12,7 +12,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
-import { foodAPI, foodLogAPI } from '../../utils/api';
+import { foodAPI, foodLogAPI, streakAPI } from '../../utils/api';
 import AdModal from '../../components/AdModal';
 import adManager from '../../utils/adManager';
 import Modal from 'react-native-modal';
@@ -32,6 +32,7 @@ export default function Home() {
   const [selectedFood, setSelectedFood] = useState<any>(null);
   const [quantity, setQuantity] = useState('1');
   const [mealType, setMealType] = useState('snack');
+  const [streaks, setStreaks] = useState<any>(null);
 
   useEffect(() => {
     loadUserData();
@@ -58,11 +59,51 @@ export default function Home() {
           const userId = parsedUser.user_id || parsedUser.id;
           loadDailySummary(userId);
           loadFoodLogs(userId);
+          loadStreaks(userId);
         }
       }
     } catch (error) {
       console.error('Error loading user data:', error);
     }
+  };
+
+  const loadStreaks = async (userId: string) => {
+    try {
+      const data = await streakAPI.getStreaks(userId);
+      setStreaks(data);
+    } catch (error) {
+      console.error('Error loading streaks:', error);
+    }
+  };
+
+  const handleResetCalories = () => {
+    if (isGuest) {
+      Alert.alert('Sign Up Required', 'Create an account to track and reset calories.');
+      return;
+    }
+    
+    Alert.alert(
+      'Reset Today\'s Calories',
+      'Are you sure you want to reset all food entries for today? This action cannot be undone.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Reset',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              const userId = user.user_id || user.id;
+              await foodLogAPI.resetTodayCalories(userId);
+              loadDailySummary(userId);
+              loadFoodLogs(userId);
+              Alert.alert('Success', 'Today\'s calories have been reset.');
+            } catch (error) {
+              Alert.alert('Error', 'Failed to reset calories');
+            }
+          },
+        },
+      ]
+    );
   };
 
   const handleSignUp = async () => {
