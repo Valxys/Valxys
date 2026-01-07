@@ -845,6 +845,204 @@ async def delete_food_log(log_id: str, current_user: User = Depends(require_user
     await db.food_logs.delete_one({"id": log_id})
     return {"message": "Food log deleted"}
 
+@api_router.delete("/food-logs/{user_id}/reset-today")
+async def reset_today_calories(user_id: str, current_user: User = Depends(require_user)):
+    """Reset all food logs for today"""
+    if current_user.user_id != user_id:
+        raise HTTPException(status_code=403, detail="Access denied")
+    
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    result = await db.food_logs.delete_many({"user_id": user_id, "date": today})
+    
+    return {"message": f"Reset {result.deleted_count} food entries for today"}
+
+# Streak Routes
+@api_router.get("/streaks/{user_id}")
+async def get_user_streaks(user_id: str, current_user: User = Depends(require_user)):
+    """Get user's streaks for weight loss and workout"""
+    if current_user.user_id != user_id:
+        raise HTTPException(status_code=403, detail="Access denied")
+    
+    streak_data = await db.user_streaks.find_one({"user_id": user_id}, {"_id": 0})
+    
+    if not streak_data:
+        # Initialize streak data
+        streak_data = {
+            "user_id": user_id,
+            "weight_loss_streak": 0,
+            "workout_streak": 0,
+            "last_weight_log": None,
+            "last_workout_log": None,
+            "longest_weight_streak": 0,
+            "longest_workout_streak": 0,
+        }
+        await db.user_streaks.insert_one(streak_data)
+    
+    return streak_data
+
+@api_router.post("/streaks/{user_id}/check-in")
+async def daily_check_in(user_id: str, check_in_type: str, current_user: User = Depends(require_user)):
+    """Daily check-in for streaks (weight or workout)"""
+    if current_user.user_id != user_id:
+        raise HTTPException(status_code=403, detail="Access denied")
+    
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    streak_data = await db.user_streaks.find_one({"user_id": user_id}, {"_id": 0})
+    
+    if not streak_data:
+        streak_data = {
+            "user_id": user_id,
+            "weight_loss_streak": 0,
+            "workout_streak": 0,
+            "last_weight_log": None,
+            "last_workout_log": None,
+            "longest_weight_streak": 0,
+            "longest_workout_streak": 0,
+        }
+    
+    if check_in_type == "weight":
+        last_log = streak_data.get("last_weight_log")
+        if last_log == today:
+            return {"message": "Already checked in today", "streak": streak_data["weight_loss_streak"]}
+        
+        yesterday = (datetime.now(timezone.utc) - timedelta(days=1)).strftime("%Y-%m-%d")
+        if last_log == yesterday:
+            streak_data["weight_loss_streak"] += 1
+        else:
+            streak_data["weight_loss_streak"] = 1
+        
+        streak_data["last_weight_log"] = today
+        if streak_data["weight_loss_streak"] > streak_data.get("longest_weight_streak", 0):
+            streak_data["longest_weight_streak"] = streak_data["weight_loss_streak"]
+            
+    elif check_in_type == "workout":
+        last_log = streak_data.get("last_workout_log")
+        if last_log == today:
+            return {"message": "Already checked in today", "streak": streak_data["workout_streak"]}
+        
+        yesterday = (datetime.now(timezone.utc) - timedelta(days=1)).strftime("%Y-%m-%d")
+        if last_log == yesterday:
+            streak_data["workout_streak"] += 1
+        else:
+            streak_data["workout_streak"] = 1
+        
+        streak_data["last_workout_log"] = today
+        if streak_data["workout_streak"] > streak_data.get("longest_workout_streak", 0):
+            streak_data["longest_workout_streak"] = streak_data["workout_streak"]
+    
+    await db.user_streaks.update_one(
+        {"user_id": user_id},
+        {"$set": streak_data},
+        upsert=True
+    )
+    
+    streak_key = "weight_loss_streak" if check_in_type == "weight" else "workout_streak"
+    return {"message": "Check-in successful!", "streak": streak_data[streak_key]}
+
+# Workout Recommendations
+@api_router.get("/workouts/recommendations/{user_id}")
+async def get_workout_recommendations(user_id: str, current_user: User = Depends(require_user)):
+    """Get workout recommendations - basic for free, advanced for premium"""
+    if current_user.user_id != user_id:
+        raise HTTPException(status_code=403, detail="Access denied")
+    
+    is_premium = current_user.subscription_type in ["monthly", "yearly", "trial"]
+    
+    # Basic recommendations (free)
+    basic_workouts = [
+        {
+            "name": "Quick Morning Stretch",
+            "duration": 10,
+            "calories": 30,
+            "exercises": ["Neck rolls", "Arm circles", "Toe touches"],
+            "difficulty": "easy",
+            "type": "free"
+        },
+        {
+            "name": "Walking Workout",
+            "duration": 20,
+            "calories": 100,
+            "exercises": ["Brisk walking", "Light jogging intervals"],
+            "difficulty": "easy",
+            "type": "free"
+        },
+        {
+            "name": "Basic Bodyweight",
+            "duration": 15,
+            "calories": 80,
+            "exercises": ["10 Squats", "10 Push-ups", "20 Jumping jacks"],
+            "difficulty": "medium",
+            "type": "free"
+        }
+    ]
+    
+    # Premium recommendations
+    premium_workouts = [
+        {
+            "name": "HIIT Fat Burner",
+            "duration": 25,
+            "calories": 300,
+            "exercises": ["Burpees", "Mountain climbers", "Jump squats", "High knees", "Plank jacks"],
+            "difficulty": "hard",
+            "type": "premium",
+            "sets": 4,
+            "rest_time": 30
+        },
+        {
+            "name": "Strength Builder",
+            "duration": 40,
+            "calories": 250,
+            "exercises": ["Weighted squats", "Deadlifts", "Bench press", "Rows", "Shoulder press"],
+            "difficulty": "hard",
+            "type": "premium",
+            "sets": 4,
+            "rest_time": 60
+        },
+        {
+            "name": "Core Crusher",
+            "duration": 20,
+            "calories": 150,
+            "exercises": ["Planks", "Russian twists", "Leg raises", "Bicycle crunches", "Dead bugs"],
+            "difficulty": "medium",
+            "type": "premium",
+            "sets": 3,
+            "rest_time": 30
+        },
+        {
+            "name": "Full Body Circuit",
+            "duration": 45,
+            "calories": 400,
+            "exercises": ["Lunges", "Push-ups", "Pull-ups", "Dips", "Box jumps", "Kettlebell swings"],
+            "difficulty": "hard",
+            "type": "premium",
+            "sets": 5,
+            "rest_time": 45
+        },
+        {
+            "name": "Yoga Flow",
+            "duration": 30,
+            "calories": 120,
+            "exercises": ["Sun salutation", "Warrior poses", "Balance poses", "Hip openers", "Savasana"],
+            "difficulty": "medium",
+            "type": "premium"
+        }
+    ]
+    
+    if is_premium:
+        return {
+            "basic": basic_workouts,
+            "premium": premium_workouts,
+            "is_premium": True
+        }
+    else:
+        # Show premium workouts as locked previews
+        locked_premium = [{**w, "locked": True} for w in premium_workouts[:2]]
+        return {
+            "basic": basic_workouts,
+            "premium": locked_premium,
+            "is_premium": False
+        }
+
 # Exercise Routes
 @api_router.get("/exercises/search")
 async def search_exercises(query: str):
